@@ -3825,7 +3825,7 @@
       ]
     },
     {
-      "description": "Miryoku: combos (S+D→Esc, F+J→CapsLock, D+F→⇧, J+K→⇧)",
+      "description": "Miryoku: combos (s+d→Esc, f+j→CapsLock, d+f→⇧, j+k→⇧)",
       "manipulators": [
         {
           "type": "basic",
@@ -3837,7 +3837,12 @@
               {
                 "key_code": "j"
               }
-            ]
+            ],
+            "modifiers": {
+              "optional": [
+                "any"
+              ]
+            }
           },
           "to": [
             {
@@ -3865,7 +3870,12 @@
               {
                 "key_code": "d"
               }
-            ]
+            ],
+            "modifiers": {
+              "optional": [
+                "any"
+              ]
+            }
           },
           "to": [
             {
@@ -3893,7 +3903,12 @@
               {
                 "key_code": "k"
               }
-            ]
+            ],
+            "modifiers": {
+              "optional": [
+                "any"
+              ]
+            }
           },
           "to": [
             {
@@ -3921,7 +3936,12 @@
               {
                 "key_code": "f"
               }
-            ]
+            ],
+            "modifiers": {
+              "optional": [
+                "any"
+              ]
+            }
           },
           "to": [
             {
