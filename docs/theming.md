@@ -9,8 +9,9 @@ opencode/lazygit/yazi/glow/gh-dash 经 `scripts/tinty/generate` 与启动器跟�
 | 路径 | 性质 |
 |---|---|
 | `home/.config/tinted-theming/tinty/config.toml` | 受管 leaf link（本仓库） |
-| `home/.config/tinted-theming/tinty/hooks/{delta,tmux,otty}.sh` | 受管（tinty hooks：按 apply 的 scheme 渲染 delta 样式 hex / tmux 状态栏配色 / otty 用户主题） |
-| `home/.config/lazygit/{config,frappe,latte-theme}.yml`、`home/.tmux/colors/simple_batt*.tmux.conf` | 受管（lazygit 基础+overlay / tmux 布局与回退配色） |
+| `home/.config/tinted-theming/tinty/hooks/{delta,tmux,otty}.sh` | 受管（tinty hooks：按 apply 的 scheme 渲染 delta 样式 hex / tmux-power 状态栏配色 / otty 用户主题） |
+| `home/.tmux/scripts/tmux-power.tmux`、`home/.tmux/scripts/uptime.sh` | 受管（vendored wfxr/tmux-power @ d69c4d7，MIT，许可见 `docs/third-party/tmux-power-MIT.md` / uptime 段纯文本发射器） |
+| `home/.config/lazygit/{config,frappe,latte-theme}.yml` | 受管（lazygit 基础+overlay） |
 | `home/.config/gh-dash/config.yml`、`home/.local/bin/gd` | 受管（gh-dash 主题中立基础配置 / tinty 感知启动器） |
 | `home/.config/opencode/tui-plugins/tinty-theme.js`、`home/.config/opencode/themes/catppuccin-frappe-yellow.json` | 受管（实时跟随插件 / 无 tinty 回退主题） |
 | `home/.vim/autoload/lightline/colorscheme/tinty.vim` | 受管（vim lightline 动态配色：tinty 调色板 / frappe 兜底双态） |
@@ -21,6 +22,7 @@ opencode/lazygit/yazi/glow/gh-dash 经 `scripts/tinty/generate` 与启动器跟�
 | `home/.config/kitty/kitty.conf` 末尾 `include current-theme.conf` | 受管配置引用运行时文件 |
 | `~/.config/kitty/current-theme.conf` | tinty hook 生成，**不入库** |
 | `~/.local/share/tinted-theming/tinty/delta-scheme-colors.gitconfig` | `hooks/delta.sh` 渲染的 delta 样式（受管 git config include），**不入库** |
+| `~/.local/share/tinted-theming/tinty/tmux-power-colors.conf` | `hooks/tmux.sh` 渲染的 tmux-power 色槽（`.tmux.conf` 启动 source），**不入库** |
 | `~/.config/otty/themes/tinty-<scheme>.ottytheme` | `hooks/otty.sh` 渲染的 Otty 用户主题（每 scheme 一个，旧 scheme 自动清理），**不入库** |
 | `~/.local/share/tinted-theming/tinty/` | tinty 运行时（模板仓库、`current_scheme`、生成的主题文件），**不入库** |
 
@@ -95,42 +97,62 @@ init`（每个交互式 zsh 启动）恢复。定居某个主题后，再更新 
   产物、不跑 `tinty init`**——每个 shell 各自 init 会与 `cycle/apply` 竞态，
   迟到的 init 把旧 scheme 覆写回全局（曾实测连环闪变）；`*.sh` 全缺失才
   init 一次引导。副作用：zsh 补全不可用，需要时 `command tinty`。
-- **tmux**：`simple_batt.tmux.conf` 只管布局/格式；配色先无条件 source
-  `simple_batt_fallback.tmux.conf` 打底（frappe 中性面 + 黄 `#da831b`，
-  消灭内建绿色状态栏的启动一闪，覆盖 server/Termux/首次 apply 前），
-  tinty 生成的主题文件存在则覆盖。apply 时 hook 对运行中的 server 热加载。
-  同一 hook 顺带把 `BASE16_THEME`/`FZF_DEFAULT_OPTS` 清源后经
-  `set-environment -g` 刷入 server 全局环境——display-popup/run-shell 等
-  非交互派生进程不加载 `.zshrc`、只能继承 server env（`prefix+T` 主题
-  弹窗的 fzf 配色即依赖此；apply 发生在 tmux 外时跳过）。
-  item 刻意排在 kitty 之前：tinty 串行执行 item hooks，kitty hook 的
-  失败路径（socket 缺失时的 DCS 超时/快速失败）不应拖住 statusline。
-- **tmux 黄色阶斜切块**：hook `hooks/tmux.sh`（delta.sh 同款 env 契约）
-  渲染 `<data>/tmux-status-colors.conf`（`@tp_bg/fg/accent/seg{1..4}_{bg,fg}`
-  + `_tinty_scheme` 标记），apply/init 时热加载，`.tmux.conf` 启动 source。
-  色槽 = 中性海拔 + 黄锚点（与 vim lightline tinty 配色同构）：seg1 =
-  纯 base0A 黄（左=会话块/右=日期块，镜像锚点，字色按 scheme 明暗：
-  深色→base00、浅色→base05），seg2/3/4 = base03/02/01（海拔层，字色
-  base05）。prefix 按下 = 前景色块（@tp_fg 底 + 底色字 + 加粗，块形/尾边不变）。注意：
-  simple_batt_fallback 与 status-line.sh 的 frappe 兜底常量仍是旧
-  黄混设计，同步缓议。布局引用：`simple_batt.tmux.conf` 会话块/窗口块
-  （左组 `\` 斜：入 ``  U+E0BE / 出 ``  U+E0B8，块间斜缝分开）与
-  `~/.tmux/scripts/status-line.sh`（左右两 mode）。左组：会话段=seg1 黄锚点
-  （conf 静态）+ cmd=seg2（与日期同色，常驻）**合并为一块**——段间  U+E0BE 过渡边
-  由 conf 内联、prefix 两分支同拍翻转（#() 任务滞后不参与变色；cmd 为空
-  时脚本仅输出闭合尾边）；右组
-  （`/` 斜 ``  U+E0BA 单斜边块块贴合，首块自底色升、末块平边收）：
-  电池=seg4（≥60）→ uptime=seg3（≥100）→ 日期=seg2（≥100）→ 时刻=
-  seg1 黄锚点（常驻）——两端黄锚点镜像、内侧中性海拔向中心渐深；
-  电池直调 tmux-battery 插件脚本，uptime 读 /proc/uptime 或
-  sysctl kern.boottime）。
-  无 tinty 时 fallback conf 的 frappe 预混常量（同公式硬编码）打底。
-  斜切用 powerline extras 三角字形（ple 三角，同旧 U+25E5/E3/E2 形）：入边 ``  U+E0BE、出边 ``  U+E0B8、
-  右组 `/` 斜入边 ``  U+E0BA——Windows Terminal 的 AtlasEngine 只对 block/
-  box-drawing/powerline 做满格像素渲染，U+25E2-E5 几何三角不在白名单内会被
-  渲染成内嵌小三角、拼不成平行四边形；powerline 字形被满格渲染。需 Nerd Font
-  （nvim 等已强制，见 docs/neovim.md；JetBrainsMono NF 亦无 U+25E2-E5 字形）。
-  `#()` 输出内嵌 `#[...]` 样式码在 tmux 3.5a 实测可渲染（探针差分验证）。
+- **tmux**：状态栏布局与配色由 vendored `~/.tmux/scripts/tmux-power.tmux`
+  接管（wfxr/tmux-power @ d69c4d7，MIT；不走 TPM，`.tmux.conf` 在 TPM
+  之前 `run` 加载、必须排在 tmux-battery 之前——后者对 status-right 做
+  电池令牌插值）。`.tmux.conf` 先无条件设 frappe 常量打底（消灭内建绿色
+  状态栏的启动一闪，覆盖 server/Termux/首次 apply 前），tinty hook 渲染的
+  `tmux-power-colors.conf` 存在则 source 覆盖；apply 时 hook 对运行中
+  server 热加载：source 更新 `@tmux_power_*` → 重跑 tmux-power 重建
+  状态栏 → 重跑 battery.tmux 重插值。同一 hook 顺带把
+  `BASE16_THEME`/`FZF_DEFAULT_OPTS` 清源后经 `set-environment -g` 刷入
+  server 全局环境——display-popup/run-shell 等非交互派生进程不加载
+  `.zshrc`、只能继承 server env（`prefix+T` 主题弹窗的 fzf 配色即依赖
+  此；apply 发生在 tmux 外时跳过）。tinted-tmux item 保留但仅剩全量
+  base16 刷新职责（pane/message/mode 等通用面，与 tmux-power 同源无
+  冲突）；item 刻意排在 kitty 之前：tinty 串行执行 item hooks，kitty
+  hook 的失败路径（socket 缺失时的 DCS 超时/快速失败）不应拖住 statusline。
+- **tmux-power 色槽与布局**：hook `hooks/tmux.sh`（delta.sh 同款 env
+  契约）渲染 `<data>/tmux-power-colors.conf`（`@tmux_power_theme` +
+  `g0..g4` + `_tinty_scheme` 标记），apply/init 时热加载，`.tmux.conf`
+  启动 source。槽位 = 中性海拔 + 黄锚点（与 vim lightline tinty 配色
+  同构）：theme = 纯 base0A 黄（左=会话块 / 右=时刻块，镜像锚点），
+  g0..g3 = base00/01/02/03（状态栏底色 → 内侧渐变段），g4 = base05
+  （状态栏前景）。窗口 tab 并入同一海拔语言（vendored [PATCH]）：inactive
+  用 w/x 段的 g1、active 用 y 段的 g2（字色同这些段的 theme 色，
+  current/last/activity 粗体经 `@tmux_power_window_*_style ''` 显式清空）。
+  注意：锚点块字色由插件硬编码为 g0（base00），浅色
+  scheme（latte）下是近白字黄底、对比 ~2.3:1——刻意接受原生设计；若
+  不可接受，vendor 文件已自管，可自行加 `@tmux_power_accent_fg` 补丁
+  （luma 规则参考 git-delta hook）。布局段：左 = `#S`（锚点）+
+  `#{battery_percentage}#{battery_icon_status}`（tmux-battery 令牌，
+  加载时插值）；右 = `#(~/.tmux/scripts/uptime.sh)` → `%F` →
+  `%H:%M`（锚点）。宽度门控已
+  移除（tmux 格式层比较不可靠，经验见 `docs/archive/`）：窄屏由
+  status-right-length 从左截断，时刻锚点恒
+  保留。uptime.sh 是纯文本发射器（/proc/uptime 或 sysctl kern.boottime，
+  测试钩子 `TMUX_UPTIME_PROC/BOOTTIME`），颜色由段包装器渲染。prefix
+  按下 = 最左会话块反色为前景块（bg=g4 亮灰 + fg=g0 深字 + bold；由
+  vendored 文件 [PATCH] 段
+  实现，块与段后箭头同拍翻转——箭头 fg 同步翻 g4，否则 prefix 时在变色
+  块旁留下 prev_bg 错色楔子）。注意：tmux 的 `#{?...}` 分支以逗号分隔
+  且不跟踪 `#[...]` 嵌套，分支内样式码必须拆成无逗号独立码（
+  `#[fg=x]#[bg=y]#[bold]`）——带逗号会在渲染时从首个逗号截断、泄漏
+  字面文本（3.5a 实测，回归测试见 tests/tmux.sh）。电池图标经
+  `@batt_icon_status_*`
+  选项定制。箭头字形走选项：`@tmux_power_{right,left}_arrow_icon` 设为
+  斜切 U+E0B8/E0BA（上游默认 U+E0B0/E0B2），时刻块
+  粗体由 `@tmux_power_right_z_style bold` 显式设（上游默认空）——偏好
+  一律选项化，vendored 正文不掺偏好。需
+  Nerd Font（nvim 等已强制，见 docs/neovim.md）。
+- **vendored tmux-power 维护**：正文除文件头与 [PATCH] 标记段（
+  `build_left_status` 的 prefix 反色、`configure_ui_styles` 的窗口 tab
+  海拔）外与上游 d69c4d7 逐字一致——规则：**偏好一律走 .tmux.conf 的
+  `@tmux_power_*` 选项，正文只允许 [PATCH] 标记段**；更新 =
+  clone/fetch 上游 → diff → 同步正文与文件头 commit 标注，并**重打
+  [PATCH] 段**（语义见文件头注释与本节 prefix 条目）。不锁 plugin-lists
+  （本仓库对 TPM 插件「不锁 commit」哲学不适用于 vendor 文件——它是
+  状态栏引擎，锁死行为才是特性）。
 - **lazygit**：基础 `config.yml` 主题中立（delta 明暗完全跟随 tinty）。
   `lg`（aliases.sh）启动前刷新 `~/.config/lazygit/tinty.yml`（generate 按
   当前 scheme 渲染，`_tinty_scheme` 标记须与 `current_scheme` 一致，防
@@ -205,7 +227,7 @@ init`（每个交互式 zsh 启动）恢复。定居某个主题后，再更新 
 
 未装 tinty 时所有接线静默降级，兜底为**单一 frappe 观感**：kitty/tmux 的
 include/source 缺失即忽略、git include 缺失即忽略（delta 用原生默认）、
-nvim/vim/opencode/lazygit 回退 catppuccin-frappe、zsh 守卫跳过。黄 accent 各处保留（tmux `#da831b` /
+nvim/vim/opencode/lazygit 回退 catppuccin-frappe、zsh 守卫跳过。黄 accent 各处保留（tmux `#e5c890` /
 opencode `#f9e2af` / lazygit·vim `#e5c890`）；`latte-theme.yml` 属 tinty
 在场时的 variant 陈旧保护，不是无 tinty 兜底；无受管资产的应用
 （glow/gh-dash/kitty/bat/zsh）用内建默认。如需在 Debian/Termux 使用，手动
@@ -224,8 +246,11 @@ tinty config --data-dir-path  # 运行时目录；ls 查看生成的主题文件
 - kitty 没变色/光标与 tab bar 停在旧 scheme → set-colors 未走通：冷启动
   kitty（`listen_on` 等 reload 不生效，`echo $KITTY_LISTEN_ON` 应有值），
   或 kitty 内跑 `theme`/手动 `kitten @ set-colors --all --configured` 追平。
-- tmux 没变色 → hook 只热加载存活的 server；新 server 由 `.tmux.conf`
-  加载；手动 `tmux source-file <数据目录>/tinted-tmux-*.tmuxtheme`。
+- tmux 没变色 → hook 只热加载存活的 server（source 配色文件 → 重跑
+  tmux-power → 重跑 battery.tmux）；新 server 由 `.tmux.conf` 加载；
+  手动追平：`tmux source-file <数据目录>/tmux-power-colors.conf &&
+  ~/.tmux/scripts/tmux-power.tmux`；旧 @tp_* 残留可删
+  `<数据目录>/tmux-status-colors.conf`（hook 每次 apply 自动清理）。
 - zsh 没生效 → 新开 shell 或 `tinty init`（须经包装函数）。
 - vim/lightline 没跟随 → 跟随靠 FocusGained（tmux 需 `focus-events on`，
   tmux-sensible 默认开）；SSH 裸终端无焦点事件，重开 vim 即刷新。

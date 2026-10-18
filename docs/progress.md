@@ -428,3 +428,122 @@
       git diff --check 干净；tests/shell.sh 全绿。
 后续：无。
 ```
+```text
+日期：2026-10-18
+环境：darwin
+操作：状态栏迁移到 tmux-power（vendored，旧 @tp_* 体系完全解耦）：
+      vendored
+      ~/.tmux/scripts/tmux-power.tmux（wfxr/tmux-power @ d69c4d7，正文
+      逐字，MIT 原文入 docs/third-party/tmux-power-MIT.md，README 第三方
+      索引同步），不走 TPM——.tmux.conf 在 TPM 之前 run 加载（须先于
+      tmux-battery 的令牌插值）；删除旧状态栏 conf 两个与 status-line.sh；新增 uptime.sh（纯文本段，移植原 uptime 逻辑，
+      TMUX_UPTIME_PROC/BOOTTIME 钩子保留）；hooks/tmux.sh 改渲染
+      tmux-power-colors.conf（@tmux_power_theme+g0..g4 = base0A/00..03/
+      05，热加载链 = source → 重跑 tmux-power → battery → prefix-
+      highlight 重插值，并 rm 旧 tmux-status-colors.conf）；布局段左 =
+      #S+pane_current_command、右 = 电池令牌/uptime/日期/时刻（宽度门控
+      移除，status-right-length 左截断兜底）；加 tmux-plugins/
+      tmux-prefix-highlight（plugin-lists 同步）；.tmux.conf frappe 常量
+      兜底 + if-shell source tinty 产物；docs/theming.md 重写 tmux 三节
+      （接线/色槽与布局/vendor 维护）与排障、布局表、README。
+结果：通过
+证据：全套件 link/shell/packages/plugins/termux/tmux/tmux-zen/askai/vim
+      绿；install full --dry-run + doctor 绿（实链后复跑）；bash -n/sh -n
+      新脚本；vendored 正文 diff 零差异；实机 tinty apply latte↔frappe
+      热变色实测（@tmux_power_theme #df8e1d↔#e5c890，status-left/right/
+      window-format 全部重建，电池与 prefix 令牌插值在位）；旧
+      tmux-status-colors.conf 被 hook 清理；本机 stale checkout
+      ~/.tmux/plugins/tmux-power 与 ~/.tmux/colors 链接已清。
+后续：浅色 scheme 锚点块为近白字黄底（对比 ~2.3:1，接受原生设计）；若
+      不接受，vendor 文件已自管，可自行加 @tmux_power_accent_fg 补丁
+      （luma 规则参考 delta hook，见 docs/theming.md）。
+```
+```text
+日期：2026-10-18
+环境：darwin
+操作：prefix 指示改回「最左 tab 变暗」：移除 tmux-prefix-highlight
+      （.tmux.conf @plugin、plugin-lists/tmux.txt、hooks/tmux.sh 热加载
+      链与本机 clone 全删）；vendored tmux-power.tmux 打第一处正文补丁
+      [PATCH]——build_left_status 首个非空左段（会话块）在 client_prefix
+      时反色为前景块（bg=$G4 fg=$G0 bold），段后箭头 fg 同拍翻 $G4
+      （否则 prefix 时变色块旁留下 prev_bg 错色楔子），prev_first 逻辑
+      覆盖单段收尾箭头与首段为空顺延场景；文件头「与上游差异」改记补丁
+      与重打流程，theming.md 的 prefix 条目与 vendor 维护节同步。
+结果：通过
+证据：全套件 link/shell/packages/plugins/termux/tmux/tmux-zen/askai/vim
+      绿、doctor 绿、git diff --check 干净、bash -n 两个脚本；实机
+      status-left 首块与箭头均含 #{?client_prefix,...} 条件且
+      prefix_highlight 零残留（live server 上陈旧
+      @tmux_power_prefix_highlight_pos 需 tmux set -gu 清掉，set -u
+      不带 -g 对 user option 无效——实测）；tinty apply 热加载后条件块
+      仍位、电池令牌在位（链 = source → tmux-power → battery）。
+后续：无。
+```
+```text
+日期：2026-10-18
+环境：darwin
+操作：修复 prefix 反色条件块泄漏字面文本：tmux 的 #{?...} 分支以逗号
+      分隔且不跟踪 #[...] 嵌套，分支内带逗号的样式码（#[fg=x,bg=y,bold]）
+      会从首个逗号截断、把 "bg=#4c4f69,bold]," 泄漏为可见文本（3.5a 实测
+      display -p 探针复现）；vendored tmux-power 的 [PATCH] 段改为经
+      style_codes 辅助把逗号样式拆成无逗号独立码（#[fg=x]#[bg=y]#[bold]），
+      箭头条件分支同款处理，文件头补丁说明改记 2 处 [PATCH] 与逗号约束；
+      theming.md prefix 条目补约束说明；tests/tmux.sh 新增
+      test_no_comma_style_inside_conditional 回归（扫描 vendor 文件含
+      client_prefix 行不得出现逗号样式码）。
+结果：通过
+证据：display -p 实测：带逗号分支输出泄漏片段 bg=#4c4f69,bold]A，无逗号
+      分支输出干净样式码+内容；实机 reload 后 status-left 两个条件分支
+      均为独立码、leak check 0；tinty apply 热加载后仍干净；全套件
+      link/shell/packages/plugins/termux/tmux/tmux-zen/askai/vim 绿、
+      doctor 绿、git diff --check 干净。
+后续：无。
+```
+```text
+日期：2026-10-18
+环境：darwin
+操作：窗口 tab 并入右侧海拔语言：vendored tmux-power 第 3 处 [PATCH]——
+      configure_ui_styles 的 window-status-format 改 inactive=G1（同
+      w/x 段）、window-status-current-format 改 active=G2（同 y 段），
+      字色随这些段的 theme 色，入/出箭头 fg 同步；文件头补丁说明、
+      theming.md 槽位映射与维护节同步。
+结果：通过
+证据：实机 reload 与 tinty apply 后 window-status-format
+      =bg=#2e383c(G1)、current=bg=#414b50(G2) 均随调色板；tests/tmux、
+      tmux-zen、doctor 绿，git diff --check 干净。
+后续：无。
+```
+```text
+日期：2026-10-18
+环境：darwin
+操作：vendored tmux-power 与上游对齐：diff 上游 d69c4d7 后发现正文混有
+      4 处偏好编辑（arrow icons E0B0/E0B2→E0B8/E0BA、left_a/left_b、
+      right_x/y/z 段默认、right_z_style bold——部分是 vendor 前在
+      ~/.tmux/plugins 检出里的本地改动被带入）；以 raw 上游重建正文，
+      只重打 3 处 [PATCH]，偏好全部上移到 .tmux.conf 选项层
+      （@tmux_power_{right,left}_arrow_icon、@tmux_power_right_z_style
+      bold，其余段默认本就被 conf 覆盖）；文件头与 theming.md 补规则
+      「偏好一律走 @tmux_power_* 选项，正文只允许 [PATCH]」。
+结果：通过
+证据：对齐 diff 仅剩头部 + 3 个 [PATCH] 区域（3,25d2/115,127d91/
+      129,130c93,94/144,148c108/150d109/152,157c111/163,169c117/
+      208,212c156,157）；字形字节 od 校验 E0B8/E0BA；实机 reload 与
+      tinty apply 后箭头/时刻 bold/prefix 反色/窗口 tab 均不变；全套件
+      link/shell/packages/plugins/termux/tmux/tmux-zen/askai/vim 绿、
+      doctor 绿、git diff --check 干净。
+后续：教训——perl -0pi 插非 ASCII 会双重编码损坏整个文件（已用
+      git show HEAD 重建 + 重放编辑恢复，字形改用 python3 显式 UTF-8
+      插入）；插字形类行一律避免 perl in-place。
+```
+```text
+日期：2026-10-18
+环境：darwin
+操作：状态栏布局微调：电池段移到 left_b（会话块右侧），right_w 清空，
+      right 侧剩 uptime/日期/时刻；窗口 tab 去粗体
+      （@tmux_power_window_{current,last,activity}_style 显式空）；
+      .tmux.conf 布局注释与 theming.md 布局段描述同步。
+结果：通过
+证据：tmux source-file 后 status-left 含电池 #() 插值、status-right
+      无电池段；git diff --check 干净；tests/tmux、tmux-zen 绿。
+后续：无。
+```

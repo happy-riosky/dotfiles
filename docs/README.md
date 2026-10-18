@@ -41,3 +41,5 @@
 
 - [third-party/kickstart-MIT.md](third-party/kickstart-MIT.md)：kickstart.nvim 的
   MIT 许可证原文（法律文本，保留英文）
+- [third-party/tmux-power-MIT.md](third-party/tmux-power-MIT.md)：wfxr/tmux-power
+  的 MIT 许可证原文（vendored 状态栏引擎，见 [theming.md](theming.md)）

@@ -8,8 +8,8 @@ default-cycle-ring = "default"
 # hooks 跟随 scheme：delta 渲染 <data>/delta-scheme-colors.gitconfig（受管
 # darwin git config include 引用）；otty 渲染 ~/.config/otty/themes/
 # tinty.ottytheme（theme 键由机器本地 otty-cli 设置，不入库）；tmux 渲染
-# <data>/tmux-status-colors.conf（@tp_* 黄色阶，simple_batt 布局与
-# status-line.sh 引用）。bash 显式调用免 exec 位。见 docs/theming.md
+# <data>/tmux-power-colors.conf（@tmux_power_* 色槽，vendored tmux-power
+# 引用，apply 时热加载）。bash 显式调用免 exec 位。见 docs/theming.md
 hooks = [
 	'bash "$HOME"/.config/tinted-theming/tinty/hooks/delta.sh',
 	'bash "$HOME"/.config/tinted-theming/tinty/hooks/otty.sh',
@@ -35,9 +35,10 @@ name = "tinted-fzf"
 path = "https://github.com/tinted-theming/tinted-fzf"
 themes-dir = "sh"
 
-# tmux 状态栏：apply 时热加载；tmux.conf 启动时 source 生成文件（-q 容忍缺失）。
-# item 必须在 kitty 之前：tinty 串行执行 item hooks，kitty hook 的失败
-# 路径（socket 缺失）不该拖住 statusline 刷新。
+# tmux 全量 base16 刷新：apply 时热加载（状态栏布局/配色由 tmux-power
+# 接管，本 item 只覆盖 pane/message/mode 等通用面，色值与 tmux-power 同源
+# 无冲突）。item 必须在 kitty 之前：tinty 串行执行 item hooks，kitty hook
+# 的失败路径（socket 缺失）不该拖住 statusline 刷新。
 [[items]]
 name = "tinted-tmux"
 path = "https://github.com/tinted-theming/tinted-tmux"

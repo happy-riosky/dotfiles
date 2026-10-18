@@ -98,10 +98,22 @@ test_relative_shift_bindings() {
 
 # zen 生命周期契约测试已拆至 tests/tmux-zen.sh（需 tmux 运行时，缺失时跳过）。
 
+# tmux 的 #{?...} 分支以逗号分隔且不跟踪 #[...] 嵌套：分支内带逗号的
+# 样式码（#[fg=x,bg=y,bold]）会从首个逗号截断、泄漏字面文本（3.5a 实测，
+# vendored 文件头补丁说明）。生成条件分支的行不得含逗号样式码——条件外
+# 的逗号样式码不受影响，故只扫描含 client_prefix 的行。
+test_no_comma_style_inside_conditional() {
+  local vend="$ROOT/home/.tmux/scripts/tmux-power.tmux"
+  if grep -E 'client_prefix' "$vend" | grep -E '#\[[^]]*,[^]]*\]'; then
+    fail 'comma style code inside #{?client_prefix} branch (tmux leaks literal text)'
+  fi
+}
+
 test_no_percent_before_hash_expansion
 test_server_path_fix_precedes_tpm
 test_update_environment_keeps_term_vars
 test_prefix_o_fallback_chain
 test_prefix_dot_renumber_binding
 test_relative_shift_bindings
+test_no_comma_style_inside_conditional
 printf 'tmux integration tests passed\n'

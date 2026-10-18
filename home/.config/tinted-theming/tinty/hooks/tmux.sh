@@ -1,24 +1,23 @@
 #!/usr/bin/env bash
 # tinty hook：按 apply/init 的 scheme 渲染 tmux 状态栏色槽到 <data>/
-# tmux-status-colors.conf（运行时产物，@tp_* 用户选项），.tmux.conf 启动时
-# source（-q 容忍缺失），本 hook 对运行中 server 热加载；status-line.sh
-# 直接读该文件取色，simple_batt 布局的窗口/会话块经 #{@tp_*} 引用。
+# tmux-power-colors.conf（运行时产物，@tmux_power_* 用户选项），.tmux.conf
+# 启动时 source（-q 容忍缺失），本 hook 对运行中 server 热加载：source 后
+# 重跑 vendored ~/.tmux/scripts/tmux-power.tmux 重建状态栏，再重跑
+# tmux-battery 重插值电池令牌（TPM 同款可执行调用，重建会打回原始令牌，
+# 漏插值则段静默消失）。
 # 设计：中性海拔 + 黄锚点（与 vim lightline tinty 配色同构）——
-#   seg1 = 纯 base0A 黄（左=会话块 / 右=日期块，镜像锚点），字色按明暗
-#          （深色 scheme→base00，浅色→base05，防浅底低对比）
-#   seg2 = base03（活动窗口 / uptime）   字色 base05
-#   seg3 = base02（电池）                字色 base05
-#   seg4 = base01（其他窗口 / cmd）      字色 base05
-# 海拔槽由 scheme 设计师调好，深浅 scheme 天然和谐；不做黄色混色。
-# prefix 按下 = 反色指示：黄字 + 底色 + 加粗（见 simple_batt.tmux.conf）。
-# 注意：simple_batt_fallback 与 status-line.sh 内置的 frappe 常量仍是旧
-# 黄混设计（同步缓议，见 docs/theming.md）。
+#   theme = 纯 base0A 黄（左=会话块 / 右=时刻块，镜像锚点）
+#   g0    = base00（状态栏底色 + 锚点块字色）
+#   g1..3 = base01/02/03（内侧渐变段，字色=theme）
+#   g4    = base05（状态栏前景）
+# 海拔槽由 scheme 设计师调好，深浅 scheme 天然和谐；不做混色。
+# prefix 反色指示由 vendored tmux-power 的 [PATCH] 段实现（最左块反色）。
 # 缺 env 即静默退出保留旧产物（首行 _tinty_scheme 标记陈旧）。成功零输出；
 # 槽位语义见 docs/theming.md。
 set -euo pipefail
 
 data_dir="${XDG_DATA_HOME:-$HOME/.local/share}/tinted-theming/tinty"
-out="$data_dir/tmux-status-colors.conf"
+out="$data_dir/tmux-power-colors.conf"
 
 comp() {
 	local name="TINTY_SCHEME_PALETTE_BASE$1_RGB_$2"
@@ -55,35 +54,39 @@ read -r e3_r e3_g e3_b <<<"$p03"
 read -r fg_r fg_g fg_b <<<"$p05"
 read -r ac_r ac_g ac_b <<<"$p0a"
 
-# 黄锚点块字色按 scheme 明暗（同 delta.sh 的 luma 规则）
-lum=$(( (2126 * bg_r + 7152 * bg_g + 722 * bg_b) / 10000 ))
-if [ "$lum" -ge 128 ]; then
-	accent_fg="$(hex "$fg_r" "$fg_g" "$fg_b")"
-else
-	accent_fg="$(hex "$bg_r" "$bg_g" "$bg_b")"
-fi
-
 mkdir -p "$data_dir"
 {
 	printf '%s\n' "# _tinty_scheme: $TINTY_SCHEME_ID"
 	printf '%s\n' '# 由 ~/.config/tinted-theming/tinty/hooks/tmux.sh 渲染（tinty'
-	printf '%s\n' '# apply/init 自动重写）；@tp_* 供 simple_batt 布局与'
-	printf '%s\n' '# status-line.sh 引用；槽位语义见 docs/theming.md。'
-	printf 'set -g @tp_bg "%s"\n' "$(hex "$bg_r" "$bg_g" "$bg_b")"
-	printf 'set -g @tp_fg "%s"\n' "$(hex "$fg_r" "$fg_g" "$fg_b")"
-	printf 'set -g @tp_accent "%s"\n' "$(hex "$ac_r" "$ac_g" "$ac_b")"
-	printf 'set -g @tp_seg1_bg "%s"\n' "$(hex "$ac_r" "$ac_g" "$ac_b")"
-	printf 'set -g @tp_seg1_fg "%s"\n' "$accent_fg"
-	printf 'set -g @tp_seg2_bg "%s"\n' "$(hex "$e3_r" "$e3_g" "$e3_b")"
-	printf 'set -g @tp_seg2_fg "%s"\n' "$(hex "$fg_r" "$fg_g" "$fg_b")"
-	printf 'set -g @tp_seg3_bg "%s"\n' "$(hex "$e2_r" "$e2_g" "$e2_b")"
-	printf 'set -g @tp_seg3_fg "%s"\n' "$(hex "$fg_r" "$fg_g" "$fg_b")"
-	printf 'set -g @tp_seg4_bg "%s"\n' "$(hex "$e1_r" "$e1_g" "$e1_b")"
-	printf 'set -g @tp_seg4_fg "%s"\n' "$(hex "$fg_r" "$fg_g" "$fg_b")"
+	printf '%s\n' '# apply/init 自动重写）；@tmux_power_* 供 vendored'
+	printf '%s\n' '# ~/.tmux/scripts/tmux-power.tmux 引用；槽位映射见'
+	printf '%s\n' '# docs/theming.md。'
+	printf 'set -g @tmux_power_theme "%s"\n' "$(hex "$ac_r" "$ac_g" "$ac_b")"
+	printf 'set -g @tmux_power_g0 "%s"\n' "$(hex "$bg_r" "$bg_g" "$bg_b")"
+	printf 'set -g @tmux_power_g1 "%s"\n' "$(hex "$e1_r" "$e1_g" "$e1_b")"
+	printf 'set -g @tmux_power_g2 "%s"\n' "$(hex "$e2_r" "$e2_g" "$e2_b")"
+	printf 'set -g @tmux_power_g3 "%s"\n' "$(hex "$e3_r" "$e3_g" "$e3_b")"
+	printf 'set -g @tmux_power_g4 "%s"\n' "$(hex "$fg_r" "$fg_g" "$fg_b")"
 } >"$out"
 
-# 无运行中 server 时静默跳过；启动路径由 .tmux.conf source 兜底
-tmux source-file "$out" 2>/dev/null || true
+# 旧状态栏配色产物清理（历史残留，新体系弃用）
+rm -f "$data_dir/tmux-status-colors.conf"
+
+# 热加载运行中 server：先 source 更新 @tmux_power_* 选项，再重跑 vendor
+# 插件按新选项重建状态栏，随后重跑 tmux-battery 重插值电池令牌——重建会
+# 把状态串打回原始令牌，不重插值则电池段静默消失（实测）。顺序须与
+# .tmux.conf 启动路径同序（tmux-power 先于 TPM 插件）。二者共享同一环境
+# （pane 内 $TMUX / 默认 socket），解析到同一 server。无 server 时
+# tmux run 报错即整段跳过，启动路径由 .tmux.conf source 兜底。
+if tmux run 2>/dev/null; then
+	tmux source-file "$out" 2>/dev/null || true
+	if [ -x "$HOME/.tmux/scripts/tmux-power.tmux" ]; then
+		"$HOME/.tmux/scripts/tmux-power.tmux" >/dev/null 2>&1 || true
+	fi
+	if [ -x "$HOME/.tmux/plugins/tmux-battery/battery.tmux" ]; then
+		"$HOME/.tmux/plugins/tmux-battery/battery.tmux" >/dev/null 2>&1 || true
+	fi
+fi
 
 # 刷新 server 全局调色板环境（BASE16_THEME / FZF_DEFAULT_OPTS）：popup/
 # run-shell 等非交互派生进程不加载 .zshrc，只能继承 server env，陈旧值会
