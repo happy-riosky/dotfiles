@@ -547,3 +547,18 @@
       无电池段；git diff --check 干净；tests/tmux、tmux-zen 绿。
 后续：无。
 ```
+```text
+日期：2026-10-18
+环境：darwin
+操作：窗口 tab 去活动标志：vendored tmux-power configure_ui_styles 的
+      window-status(-current)-format 中 #F 全量标志缩为
+      #{?window_bell_flag,!,}#{?window_zoomed_flag,Z,}（去当前窗口 *，
+      保留 bell ! 与 zoomed Z；active 已由背景海拔区分），[PATCH]
+      注释与文件头补丁说明同步。
+结果：通过
+证据：throwaway server（-f /dev/null）双 pane resize-pane -Z 后
+      window_flags=*Z、#{?window_zoomed_flag,Z,} 渲染 Z；实机重跑
+      tmux-power 后两格式均含条件标志、无 #F；tests/tmux、tmux-zen
+      绿，git diff --check 干净。
+后续：无。
+```

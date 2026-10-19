@@ -15,7 +15,8 @@
 #   泄漏字面文本，3.5a 实测）。
 #   configure_ui_styles：窗口 tab 并入右侧海拔语言——inactive 用 w/x 段
 #   的 G1、active 用 y 段的 G2（字色同这些段的 theme 色；上游原为
-#   G2 / TC 黄锚点）。
+#   G2 / TC 黄锚点）。#F 全量窗口标志缩为 bell(!)/zoomed(Z) 条件标志，
+#   去掉当前窗口 *（active 已由背景海拔区分）。
 #   设计讨论见 docs/theming.md。
 # 不入 plugin-lists/TPM：由 .tmux.conf 在 TPM 之前 run 加载，tinty hook
 # （hooks/tmux.sh）热加载时直接重跑本文件（TPM 同款可执行调用）。
@@ -205,10 +206,11 @@ build_right_status() {
 
 configure_ui_styles() {
     # [PATCH] 窗口 tab 并入右侧海拔语言：inactive 用 w/x 段的 G1、active
-    # 用 y 段的 G2（字色同这些段的 theme 色；上游原为 G2/TC 黄锚点），
+    # 用 y 段的 G2（字色同这些段的 theme 色；上游原为 G2/TC 黄锚点）；
+    # #F 全量标志缩为 bell(!)/zoomed(Z) 两个条件标志（去当前窗口 *），
     # 见文件头补丁说明
-    tmux_set window-status-format         "#[fg=$G0,bg=$G1]$right_arrow_icon#[fg=$TC,bg=$G1] #I:#W#F #[fg=$G1,bg=$G0]$right_arrow_icon"
-    tmux_set window-status-current-format "#[fg=$G0,bg=$G2]$right_arrow_icon#[fg=$TC,bg=$G2,$window_current_style] #I:#W#F #[fg=$G2,bg=$G0,none]$right_arrow_icon"
+    tmux_set window-status-format         "#[fg=$G0,bg=$G1]$right_arrow_icon#[fg=$TC,bg=$G1] #I:#W#{?window_bell_flag,!,}#{?window_zoomed_flag,Z,} #[fg=$G1,bg=$G0]$right_arrow_icon"
+    tmux_set window-status-current-format "#[fg=$G0,bg=$G2]$right_arrow_icon#[fg=$TC,bg=$G2,$window_current_style] #I:#W#{?window_bell_flag,!,}#{?window_zoomed_flag,Z,} #[fg=$G2,bg=$G0,none]$right_arrow_icon"
 
     tmux_set window-status-style          "fg=$TC,bg=$G0,none"
     tmux_set window-status-last-style     "fg=$TC,bg=$G0,$window_last_style"

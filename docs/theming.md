@@ -120,7 +120,9 @@ init`（每个交互式 zsh 启动）恢复。定居某个主题后，再更新 
   g0..g3 = base00/01/02/03（状态栏底色 → 内侧渐变段），g4 = base05
   （状态栏前景）。窗口 tab 并入同一海拔语言（vendored [PATCH]）：inactive
   用 w/x 段的 g1、active 用 y 段的 g2（字色同这些段的 theme 色，
-  current/last/activity 粗体经 `@tmux_power_window_*_style ''` 显式清空）。
+  current/last/activity 粗体经 `@tmux_power_window_*_style ''` 显式清空）；
+  标志只留 bell `!` / zoomed `Z` 条件标志（`#F` 的当前窗口 `*` 去掉，
+  active 已由背景海拔区分）。
   注意：锚点块字色由插件硬编码为 g0（base00），浅色
   scheme（latte）下是近白字黄底、对比 ~2.3:1——刻意接受原生设计；若
   不可接受，vendor 文件已自管，可自行加 `@tmux_power_accent_fg` 补丁
