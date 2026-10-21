@@ -170,6 +170,46 @@ nnoremap <Leader>" :sp<CR>
 nnoremap <Leader>\| :vsp<CR>
 nnoremap <Leader>% :vsp<CR>
 
+"  { } tz  --  tmux-like window management: swap split with prev/next
+"  (wraps around, focus follows the buffer like `swap-window -d`) under the
+"  C-w window prefix, and zoom toggle (current split to its own tab and back)
+function! s:SwapWindow(dir) abort
+  let l:last = winnr('$')
+  if l:last == 1
+    return
+  endif
+  let l:cur = winnr()
+  " 1..last 环形步进一行（vim 的 % 对负数取负余，须保持操作数非负）
+  let l:target = a:dir > 0 ? l:cur % l:last + 1 : (l:cur + l:last - 2) % l:last + 1
+  let l:cur_buf = winbufnr(l:cur)
+  let l:target_buf = winbufnr(l:target)
+  let l:cur_win = win_getid(l:cur)
+  let l:target_win = win_getid(l:target)
+  try
+    call win_execute(l:target_win, 'buffer ' . l:cur_buf)
+    call win_execute(l:cur_win, 'buffer ' . l:target_buf)
+    call win_gotoid(l:target_win)
+  catch
+    " 半程交换回滚：target 还原自己的旧 buffer（首步即败时为无害 no-op）
+    silent! call win_execute(l:target_win, 'buffer ' . l:target_buf)
+  endtry
+endfunction
+nnoremap <silent> <C-w>{ :call <SID>SwapWindow(-1)<CR>
+nnoremap <silent> <C-w>} :call <SID>SwapWindow(1)<CR>
+
+function! s:ZoomToggle() abort
+  if exists('t:zoom_src')
+    let l:src = t:zoom_src
+    unlet t:zoom_src
+    execute 'tabclose | tabnext' l:src
+  else
+    let l:src = tabpagenr()
+    tab split
+    let t:zoom_src = l:src
+  endif
+endfunction
+nnoremap <silent> <Leader>tz :call <SID>ZoomToggle()<CR>
+
 " fly between files
 nnoremap <Leader>b :ls<CR>:b<space>
 nnoremap <Leader>m :marks<CR>:'
