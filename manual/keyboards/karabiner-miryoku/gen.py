@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate the Miryoku Karabiner complex-modifications asset from keymap.toml.
 
-Source of truth: manual/vial/keymap.toml (shared 34-key Vial layout).
+Source of truth: manual/keyboards/vial/keymap.toml (shared 34-key Vial layout).
 Built-in keyboard only (device_if is_built_in_keyboard):
   hold left_command  -> L1 numbers/symbols   tap -> Tab
   hold space         -> L2 navigation        tap -> Space
@@ -35,8 +35,8 @@ if sys.version_info < (3, 11):
 
 import tomllib
 
-REPO = Path(__file__).resolve().parents[2]
-TOML = REPO / "manual" / "vial" / "keymap.toml"
+REPO = Path(__file__).resolve().parents[3]
+TOML = REPO / "manual" / "keyboards" / "vial" / "keymap.toml"
 OUT = (
     REPO
     / "platforms/darwin/home/.config/karabiner/assets/complex_modifications/miryoku.json"
@@ -100,7 +100,7 @@ TRIGGERS = [
     (3, "miryoku_l3", "right_command", "delete_or_backspace"),
     (4, "miryoku_l4", "right_option", "return_or_enter"),
 ]
-THUMB_FROM = ["left_command", "spacebar", "right_command", "right_option"]
+THUMB_FROM = [t[2] for t in TRIGGERS]
 DEVICE = {"type": "device_if", "identifiers": [{"is_built_in_keyboard": True}]}
 KITTY = {
     "type": "frontmost_application_if",

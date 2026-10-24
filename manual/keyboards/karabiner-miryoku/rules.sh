@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO=$(cd "$(dirname "$0")/../.." && pwd)
+REPO=$(cd "$(dirname "$0")/../../.." && pwd)
 ASSET="$REPO/platforms/darwin/home/.config/karabiner/assets/complex_modifications/miryoku.json"
 KARABINER="$REPO/platforms/darwin/home/.config/karabiner/karabiner.json"
 

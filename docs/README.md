@@ -20,6 +20,7 @@
 | [nvim-markdown.md](nvim-markdown.md) | Neovim markdown 阅读环境：render-markdown + aerial |
 | [obsidian.md](obsidian.md) | Obsidian 官方 CLI/URI 手册；`obs` 包装命令见 manual/obsidian/ |
 | [rmpc.md](rmpc.md) | rmpc/MPD 音乐播放：受管配置、新增下载工作流（.lrc 补 tags + mpu）、歌词排障 |
+| [键盘键位](../manual/keyboards/vial/README.md) | 键盘键位体系：vial（三块 Vial 键盘，keymap.toml 单一事实源）+ [karabiner-miryoku（内置键盘移植）](../manual/keyboards/karabiner-miryoku/README.md)，位于 `manual/keyboards/` |
 
 ## 参考
 

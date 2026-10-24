@@ -1,0 +1,161 @@
+# keymap.toml — 三键盘共享 34 键布局的单一事实源
+# 规范坐标 = w-corne：rows 每行为左 5 键 + 右 5 键；thumbs 顺序 L1/L2/R1/R2（TAB/SPACE/BSPACE/ENTER 位）
+# 修改后：python3.14 build.py --write 更新 .vil，再 python3.14 flash.py 加载到已连接的键盘
+# 注意：勿用 LCG/RCG 等新别名（vitaly 不识别），双修饰写嵌套形式如 LCTL(LGUI(KC_J))
+
+[keyboards.silakka]
+vil = "outputs/silakka.vil"
+product_name = "silakka54"
+
+[keyboards.w-corne]
+vil = "outputs/w-corne.vil"
+product_name = ""  # TODO: 运行 vitaly devices 查看产品名后填写
+
+[keyboards.sharp34]
+vil = "outputs/sharp34.vil"
+product_name = "GB34"  # NIUZI GB34
+
+[[layer]]
+index = 0
+name = "base"
+rows = [
+    ["KC_Q", "KC_W", "KC_E", "KC_R", "KC_T", "KC_Y", "KC_U", "KC_I", "KC_O", "KC_P"],
+    ["KC_A", "KC_S", "KC_D", "LCTL_T(KC_F)", "KC_G", "KC_H", "RCTL_T(KC_J)", "KC_K", "KC_L", "KC_SCOLON"],
+    ["KC_Z", "KC_X", "KC_C", "KC_V", "KC_B", "KC_N", "KC_M", "KC_COMMA", "KC_DOT", "KC_SLASH"],
+]
+thumbs = ["LT1(KC_TAB)", "LT2(KC_SPACE)", "LT3(KC_BSPACE)", "LT4(KC_ENTER)"]
+
+[[layer]]
+index = 1
+name = "symbols"
+rows = [
+    ["LCTL(KC_Q)", "KC_NO", "LSFT(KC_9)", "LSFT(KC_0)", "LALT(KC_T)", "KC_NO", "KC_7", "KC_8", "KC_9", "SGUI(KC_P)"],
+    ["KC_NO", "KC_NO", "KC_LBRACKET", "KC_RBRACKET", "LALT(KC_I)", "KC_NO", "KC_4", "KC_5", "KC_6", "KC_NO"],
+    ["KC_NO", "KC_NO", "LSFT(KC_LBRACKET)", "LSFT(KC_RBRACKET)", "KC_NO", "KC_NO", "KC_1", "KC_2", "KC_3", "KC_NO"],
+]
+thumbs = ["KC_NO", "KC_NO", "KC_0", "KC_DOT"]
+
+[[layer]]
+index = 2
+name = "nav"
+rows = [
+    ["LGUI(KC_TAB)", "LSFT(KC_TAB)", "LCTL(LSFT(KC_TAB))", "LCTL(KC_TAB)", "KC_NO", "LGUI(KC_LEFT)", "LGUI(KC_DOWN)", "LGUI(KC_UP)", "LGUI(KC_RIGHT)", "KC_DELETE"],
+    ["OSM(MOD_LGUI)", "OSM(MOD_LALT)", "OSM(MOD_LSFT)", "OSM(MOD_LCTL)", "KC_NO", "KC_LEFT", "KC_DOWN", "KC_UP", "KC_RIGHT", "RALT(KC_BSPACE)"],
+    ["LGUI(KC_Z)", "LGUI(KC_X)", "LGUI(KC_C)", "LGUI(KC_V)", "KC_NO", "KC_HOME", "KC_PGDOWN", "KC_PGUP", "KC_END", "RALT(KC_DELETE)"],
+]
+thumbs = ["KC_NO", "KC_NO", "RCTL(KC_SPACE)", "RSFT(KC_ENTER)"]
+
+[[layer]]
+index = 3
+name = "shift-sym+mods"
+rows = [
+    ["LSFT(KC_SCOLON)", "KC_QUOTE", "LSFT(KC_QUOTE)", "LSFT(KC_GRAVE)", "KC_GRAVE", "LSFT(KC_MINUS)", "LSFT(KC_EQUAL)", "KC_NO", "KC_NO", "KC_BSLASH"],
+    ["LSFT(KC_1)", "LSFT(KC_2)", "LSFT(KC_3)", "LSFT(KC_4)", "LSFT(KC_5)", "LSFT(KC_BSLASH)", "OSM(MOD_RCTL)", "OSM(MOD_RSFT)", "OSM(MOD_RALT)", "OSM(MOD_RGUI)"],
+    ["LSFT(KC_6)", "LSFT(KC_7)", "LSFT(KC_8)", "KC_NO", "KC_NO", "KC_MINUS", "KC_EQUAL", "LSFT(KC_COMMA)", "LSFT(KC_DOT)", "LSFT(KC_SLASH)"],
+]
+thumbs = ["KC_TAB", "LGUI(KC_SPACE)", "KC_NO", "KC_NO"]
+
+[[layer]]
+index = 4
+name = "mouse"
+rows = [
+    ["LCTL(KC_1)", "KC_NO", "KC_MS_U", "LCTL(KC_SCOLON)", "RCTL(KC_UP)", "KC_WH_U", "LCTL(LGUI(KC_J))", "LCTL(LGUI(KC_K))", "LCTL(LGUI(KC_L))", "KC_NO"],
+    ["MEH(KC_M)", "KC_MS_L", "KC_MS_D", "KC_MS_R", "RCTL(KC_DOWN)", "KC_LEFT", "KC_DOWN", "KC_UP", "KC_RIGHT", "MEH(KC_H)"],
+    ["SGUI(KC_SPACE)", "KC_WH_L", "KC_WH_U", "KC_WH_D", "KC_WH_R", "KC_WH_D", "KC_BTN1", "RCTL(KC_LEFT)", "RCTL(KC_RIGHT)", "KC_BTN2"],
+]
+thumbs = ["KC_TAB", "KC_SPACE", "KC_NO", "KC_NO"]
+
+[[layer]]
+index = 5
+name = "media/F"
+rows = [
+    ["KC_NO", "KC_MEDIA_PLAY_PAUSE", "KC_MEDIA_PREV_TRACK", "KC_MEDIA_NEXT_TRACK", "KC_NO", "KC_F12", "KC_F7", "KC_F8", "KC_F9", "KC_NO"],
+    ["KC_NO", "KC_MUTE", "KC_VOLD", "KC_VOLU", "KC_NO", "KC_F11", "KC_F4", "KC_F5", "KC_F6", "KC_NO"],
+    ["KC_NO", "KC_NO", "KC_BRID", "KC_BRIU", "KC_NO", "KC_F10", "KC_F1", "KC_F2", "KC_F3", "KC_NO"],
+]
+thumbs = ["KC_NO", "KC_NO", "KC_NO", "KC_NO"]
+
+[[layer]]
+index = 6
+name = "empty"
+rows = [
+    ["KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS"],
+    ["KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS"],
+    ["KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS"],
+]
+thumbs = ["KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS"]
+
+[[layer]]
+index = 7
+name = "empty"
+rows = [
+    ["KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS"],
+    ["KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS"],
+    ["KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS"],
+]
+thumbs = ["KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS"]
+
+# 动态 combo：keys 为 1-4 个触发键（不足 4 个自动补 KC_NO）
+[[combo]]
+keys = ["LCTL_T(KC_F)", "RCTL_T(KC_J)"]
+action = "KC_CAPSLOCK"
+
+[[combo]]
+keys = ["KC_S", "KC_D"]
+action = "KC_ESCAPE"
+
+[[combo]]
+keys = ["RCTL_T(KC_J)", "KC_K"]
+action = "OSM(MOD_RSFT)"
+
+[[combo]]
+keys = ["KC_D", "LCTL_T(KC_F)"]
+action = "OSM(MOD_LSFT)"
+
+[[combo]]
+keys = ["LT3(KC_BSPACE)", "LT4(KC_ENTER)"]
+action = "MO(5)"
+
+[[combo]]
+keys = ["LT1(KC_TAB)", "LT2(KC_SPACE)"]
+action = "MO(5)"
+
+# tap dance 字段对应 .vil 顺序：tap / hold / double_tap / tap_hold / term(ms)
+[[tap_dance]]
+index = 0
+tap = "KC_LGUI"
+hold = "KC_LGUI"
+double_tap = "KC_CAPSLOCK"
+tap_hold = "KC_NO"
+term = 200
+
+[[tap_dance]]
+index = 1
+tap = "KC_2"
+hold = "KC_NO"
+double_tap = "KC_SCOLON"
+tap_hold = "KC_NO"
+term = 200
+
+[[tap_dance]]
+index = 2
+tap = "M0"
+hold = "KC_LSHIFT"
+double_tap = "KC_LSHIFT"
+tap_hold = "KC_NO"
+term = 250
+
+[[tap_dance]]
+index = 3
+tap = "KC_D"
+hold = "MO(1)"
+double_tap = "KC_NO"
+tap_hold = "KC_NO"
+term = 250
+
+# 宏在键位中引用为 M<index>；动作 verbs：tap / down / up / delay / text
+[[macro]]
+index = 0
+actions = [["tap", "KC_LSHIFT"], ["delay", 500], ["tap", "KC_LSHIFT"]]
+
+# key_override 当前为空，未纳入管理（写入 [[key_override]] 段即接管该配置）

@@ -1,6 +1,6 @@
 # Karabiner Miryoku（内置键盘，对齐 keymap.toml）
 
-把 **`manual/vial/keymap.toml`**（三块 Vial 键盘共享布局的单一事实源）中的 34 键
+把 **`manual/keyboards/vial/keymap.toml`**（三块 Vial 键盘共享布局的单一事实源）中的 34 键
 层方案移植为 Karabiner-Elements complex modifications：零 UI 操作、仅内置键盘
 生效、随时秒级回退。
 
@@ -8,10 +8,9 @@
 
 | 文件 | 作用 |
 |---|---|
-| `manual/vial/keymap.toml` | 键位单一事实源（vial 侧管理；gen.py 只读） |
+| `manual/keyboards/vial/keymap.toml` | 键位单一事实源（vial 侧管理；gen.py 只读） |
 | `gen.py` | 生成器：keymap.toml → Karabiner asset（需 Python 3.11+，自动以 python3.14 重启） |
 | `rules.sh` | 启停开关（jq 注入/移出 karabiner.json，热重载 ~1s） |
-| `rollback-manifest.txt` | 回退基线（commit `279b8f4` + 原 14 条规则清单与校验命令） |
 | `~/.config/karabiner/assets/…/miryoku.json` | 生成物（勿手改，重新生成即可） |
 
 （2026-10-24 起源档 `miryoku-refactor.vil` 移除：keymap.toml 取代其地位，
@@ -91,10 +90,11 @@
 ## 日常操作
 
 ```bash
-manual/karabiner-miryoku/rules.sh status    # 状态（0/6 或 6/6）
-manual/karabiner-miryoku/rules.sh disable   # 回退·轻（移出规则，热重载）
-git restore platforms/darwin/home/.config/karabiner/karabiner.json  # 回退·硬（基线 279b8f4）
-# 回退校验：rollback-manifest.txt 中的 jq 命令应恢复为 14 条
+manual/keyboards/karabiner-miryoku/rules.sh status    # 状态（0/6 或 6/6）
+manual/keyboards/karabiner-miryoku/rules.sh disable   # 回退·轻（移出规则，热重载）
+git restore platforms/darwin/home/.config/karabiner/karabiner.json  # 回退·硬（回到最近 commit）
+# 回退·核（miryoku 之前的 14 条基线，2026-10-24 起 manifest 文件已删、经 git 历史取）：
+#   git show 279b8f4:platforms/darwin/home/.config/karabiner/karabiner.json > ~/.config/karabiner/karabiner.json
 
 # 官方校验生成物（曾抓出 spacebar/equal_sign 键名 bug，勿跳过）
 /Library/Application\ Support/org.pqrs/Karabiner-Elements/bin/karabiner_cli \
@@ -108,9 +108,9 @@ karabiner_cli --set-variables '{"miryoku_l2":0}'   # 恢复
 ## 同步新键位方案
 
 ```bash
-# 1) 改 manual/vial/keymap.toml（Vial 键盘侧另见 vial/README 的 build/flash 流程）
+# 1) 改 manual/keyboards/vial/keymap.toml（Vial 键盘侧另见 vial/README 的 build/flash 流程）
 # 2) 重新生成 + lint + 刷新注入
-python3.14 manual/karabiner-miryoku/gen.py
+python3.14 manual/keyboards/karabiner-miryoku/gen.py
 # → 上节 lint → rules.sh disable && rules.sh enable
 ```
 
