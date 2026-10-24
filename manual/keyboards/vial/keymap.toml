@@ -39,7 +39,7 @@ thumbs = ["KC_NO", "KC_NO", "KC_0", "KC_DOT"]
 index = 2
 name = "nav"
 rows = [
-    ["LGUI(KC_TAB)", "LSFT(KC_TAB)", "LCTL(LSFT(KC_TAB))", "LCTL(KC_TAB)", "KC_NO", "LGUI(KC_LEFT)", "LGUI(KC_DOWN)", "LGUI(KC_UP)", "LGUI(KC_RIGHT)", "KC_DELETE"],
+    ["LGUI(KC_TAB)", "LCTL(KC_LEFT)", "LCTL(LSFT(KC_TAB))", "LCTL(KC_TAB)", "LCTL(KC_RIGHT)", "LGUI(KC_LEFT)", "LGUI(KC_DOWN)", "LGUI(KC_UP)", "LGUI(KC_RIGHT)", "KC_DELETE"],
     ["OSM(MOD_LGUI)", "OSM(MOD_LALT)", "OSM(MOD_LSFT)", "OSM(MOD_LCTL)", "KC_NO", "KC_LEFT", "KC_DOWN", "KC_UP", "KC_RIGHT", "RALT(KC_BSPACE)"],
     ["LGUI(KC_Z)", "LGUI(KC_X)", "LGUI(KC_C)", "LGUI(KC_V)", "KC_NO", "KC_HOME", "KC_PGDOWN", "KC_PGUP", "KC_END", "RALT(KC_DELETE)"],
 ]
@@ -61,7 +61,7 @@ name = "mouse"
 rows = [
     ["LCTL(KC_1)", "KC_NO", "KC_MS_U", "LCTL(KC_SCOLON)", "RCTL(KC_UP)", "KC_WH_U", "LCTL(LGUI(KC_J))", "LCTL(LGUI(KC_K))", "LCTL(LGUI(KC_L))", "KC_NO"],
     ["MEH(KC_M)", "KC_MS_L", "KC_MS_D", "KC_MS_R", "RCTL(KC_DOWN)", "KC_LEFT", "KC_DOWN", "KC_UP", "KC_RIGHT", "MEH(KC_H)"],
-    ["SGUI(KC_SPACE)", "KC_WH_L", "KC_WH_U", "KC_WH_D", "KC_WH_R", "KC_WH_D", "KC_BTN1", "RCTL(KC_LEFT)", "RCTL(KC_RIGHT)", "KC_BTN2"],
+    ["SGUI(KC_SPACE)", "KC_WH_L", "KC_WH_U", "KC_WH_D", "KC_WH_R", "KC_WH_D", "KC_BTN1", "KC_NO", "KC_NO", "KC_BTN2"],
 ]
 thumbs = ["KC_TAB", "KC_SPACE", "KC_NO", "KC_NO"]
 

@@ -3637,14 +3637,6 @@
                                 "from": {
                                     "key_code": "comma"
                                 },
-                                "to": [
-                                    {
-                                        "key_code": "left_arrow",
-                                        "modifiers": [
-                                            "right_control"
-                                        ]
-                                    }
-                                ],
                                 "conditions": [
                                     {
                                         "type": "variable_if",
@@ -3666,14 +3658,6 @@
                                 "from": {
                                     "key_code": "period"
                                 },
-                                "to": [
-                                    {
-                                        "key_code": "right_arrow",
-                                        "modifiers": [
-                                            "right_control"
-                                        ]
-                                    }
-                                ],
                                 "conditions": [
                                     {
                                         "type": "variable_if",

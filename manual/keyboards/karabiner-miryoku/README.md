@@ -35,7 +35,8 @@
   `I` = ⌥I；`P` = ⌘⇧P；层内 `⌘R/⌥R` 键 = `0` / `.`
 - **L2（␣）**：`H J K L ;` = `←↓↑→ ⌥⌫`；`Y U I O P` = `⌘← ⌘↓ ⌘↑ ⌘→ ⌦`；
   `N M , . /` = `Home PgDn PgUp End ⌥⌦`；`Q` = ⌘⇥；`E/R` = `⌃⇧⇥/⌃⇥`；
-  **`W/T` = `⌃←/⌃→`（macOS Space 桌面切换；内置专属覆盖，见下）**；
+  `W/T` = `⌃←/⌃→`（macOS Space 桌面切换，2026-10-24 起 keymap.toml
+  统一，四端一致）；
   `Z X C V` = ⌘Z/X/C/V；`A S D F` = sticky ⌘⌥⇧⌃（单发）；
   层内 `⌘R/⌥R` 键 = `⌃␣ / ⇧⏎`
   - **kitty 前台特例**：`E/R` → `⌃⌥p / ⌃⌥n`（tmux 上/下一 window，见
@@ -72,8 +73,9 @@
 1. 触发键 `⌘L/␣/⌘R/⌥R` ≠ 物理拇指 TAB/SPACE/BSPC/ENTER（内置键盘无多余
    拇指位；修饰键不发射）
 2. L5 媒体/F 层不复刻（实体键已有；gen.py `SKIP_LAYERS`）
-3. L2 `W/T` = `⌃←/⌃→`（Space 桌面切换，内置专属 `BUILTIN_OVERRIDES`）；
-   Vial 侧 W 保持 `⇧⇥`、T 保持空位
+3. （已关闭）L2 `W/T` = `⌃←/⌃→` 曾为内置专属 `BUILTIN_OVERRIDES`，
+   2026-10-24 统一进 keymap.toml（四端一致；`BUILTIN_OVERRIDES` 机制
+   保留为空备用）
 4. karabiner.json 内置专属规则保留（非本 asset 生成）：`f/j` 按住 = ⌃
    （与 keymap.toml base 层 `LCTL_T(KC_F)/RCTL_T(KC_J)` 对齐）、CapsLock
    单按 Esc/按住 ⌃。（2026-10-24 曾有 `a/l` 按住 = ⌘ 的内置专属规则，

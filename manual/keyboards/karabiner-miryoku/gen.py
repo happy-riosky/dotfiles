@@ -116,10 +116,8 @@ APP_OVERRIDES = {
 }
 
 # built-in-only divergences from keymap.toml (Vial keyboards keep TOML values)
-BUILTIN_OVERRIDES = {
-    (2, "w"): [{"key_code": "left_arrow", "modifiers": ["left_control"]}],
-    (2, "t"): [{"key_code": "right_arrow", "modifiers": ["left_control"]}],
-}
+# （2026-10-24 曾有 L2 W/T=ctrl+arrows 的内置专属覆盖，同日统一进 keymap.toml）
+BUILTIN_OVERRIDES = {}
 
 SKIP_LAYERS = {5}  # media/F: real keys exist on the built-in keyboard
 

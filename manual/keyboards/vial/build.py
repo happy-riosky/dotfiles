@@ -551,6 +551,7 @@ def main():
         total += len(diffs)
         if args.write and diffs:
             bak = ROOT / "archive" / ("%s.%s.bak.vil" % (vil.stem, time.strftime("%Y%m%d-%H%M%S")))
+            bak.parent.mkdir(exist_ok=True)
             shutil.copy2(vil, bak)
             changed, sections = apply_vil(data, kind, src)
             vil.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
