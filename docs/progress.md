@@ -562,3 +562,44 @@
       绿，git diff --check 干净。
 后续：无。
 ```
+```text
+日期：2026-10-24
+环境：darwin
+操作：内置键盘 Karabiner 层对齐 manual/vial/keymap.toml：gen.py 数据源
+      由 miryoku-refactor.vil（2026-10-07 前旧快照，git rm 移除）改为
+      keymap.toml（tomllib，python3.14 自动重启守卫）；翻译规则更新——
+      OSM→to.sticky_modifier 单发（含 D+F/J+K combo）、KC_MS_*/KC_WH_*→
+      to.mouse_key、KC_BTN*→pointing_button（L4 鼠标层完整化）；kitty
+      补链由全量 CHAIN_OVERRIDES 收窄为 APP_OVERRIDES（仅 L2 E/R：合成
+      事件不二次处理，kitty/tmux 切 window 仍需直接发 ⌃⌥p/n，同日验证
+      恢复；G 位随 TOML 置空不再补链）；新增内置专属 BUILTIN_OVERRIDES：
+      L2 W/T=⌃←/⌃→（Space 桌面切换，覆盖 W=⇧⇥）；
+      L5 媒体/F 层有意不复刻（SKIP_LAYERS）；重新生成 asset 并
+      rules.sh disable/enable 注入，删除手写 homerow combos 规则（由
+      生成的 sticky 版取代），L1-L4 全部启用（原 enabled:false 清除）；
+      README 重写（新层速查、翻案「无法合成鼠标/OSM」两条旧结论、
+      六条有意差异清单）。
+结果：通过
+证据：python3.14 gen.py 输出 6 规则（L2 36 manipulators 含 kitty 补链、
+      L1/L3/L4 各 34、触发器 4、combos 4）；karabiner_cli
+      --lint-complex-modifications ok；jq 校验 karabiner.json：22 条规则
+      （Miryoku 6、无 enabled 标记、16 条存量原样）、L2 e/r 双路径
+      kitty 特例在前；scripts/doctor 与 tests/link|shell 绿，git diff
+      --check 干净；space+e/r 在 kitty 内切 tmux window 恢复。
+后续：实机手感验证（L4 mouse_key 速度常量 MOUSE_MOVE/WHEEL 或需微调；
+      sticky 修饰肌肉记忆适应；Devices 确认 Logitech 鼠标保持启用以让
+      鼠标点击释放 sticky）。
+```
+```text
+日期：2026-10-24（二）
+环境：darwin
+操作：karabiner.json 移除内置专属规则「a/l 按住=⌘」（jq 删整条）：
+      a/l 回归纯字母（长按原生连发），base 层 ⌘ 从此仅经层获得
+      （L2-A/L3-; sticky 或层内 ⌘ 快捷键），与 Vial/keymap.toml 的
+      base 层零差异；README 有意差异清单 #4 同步收窄。f/j hold→⌃、
+      CapsLock、combos 及其余规则不动。
+结果：通过
+证据：jq 校验规则 22→21 条、a/l 规则消失、其余原样；热重载日志无
+      错误；git diff --check 干净、scripts/doctor 通过。
+后续：实机确认 a/l 纯字母与层内 sticky ⌘ 路径。
+```

@@ -1,24 +1,42 @@
 #!/usr/bin/env python3
-"""Generate the Miryoku Karabiner complex-modifications asset from miryoku-refactor.vil.
+"""Generate the Miryoku Karabiner complex-modifications asset from keymap.toml.
 
-Thumb layer-taps (built-in keyboard only; trigger keys are pure layer keys, no modifier emitted):
+Source of truth: manual/vial/keymap.toml (shared 34-key Vial layout).
+Built-in keyboard only (device_if is_built_in_keyboard):
   hold left_command  -> L1 numbers/symbols   tap -> Tab
   hold space         -> L2 navigation        tap -> Space
   hold right_command -> L3 shifted symbols   tap -> Backspace
-  hold right_option  -> L4 mouse remnant     tap -> Enter
+  hold right_option  -> L4 mouse             tap -> Enter
 
-OSM one-shot mods become hold-style modifiers. Mouse keys (KC_MS_/KC_WH_/KC_BTN)
-cannot be synthesized by Karabiner and are blocked. Volume/brightness positions
-are skipped. Rollback: `rules.sh disable`, or
+Translation rules:
+  - layers 1-4 generated; layer 5 (media/F) intentionally skipped
+    (the built-in keyboard has real media/F keys)
+  - OSM(mod) -> to.sticky_modifier toggle (one-shot, == QMK OSM)
+  - KC_MS_* / KC_WH_* -> to.mouse_key; KC_BTN* -> pointing_button
+  - BUILTIN_OVERRIDES: intentional built-in-only divergences from keymap.toml
+  - APP_OVERRIDES: frontmost-app chain overrides for synthesized events
+    (kitty+tmux ctrl+tab family)
+
+Rollback: `rules.sh disable`, or
 `git restore platforms/darwin/home/.config/karabiner/karabiner.json`.
 """
 import json
+import os
 import re
 import sys
 from pathlib import Path
 
+if sys.version_info < (3, 11):
+    # PATH python3 is 3.9; tomllib needs 3.11+ (same auto-restart as vial build.py)
+    try:
+        os.execvp("python3.14", ["python3.14", __file__, *sys.argv[1:]])
+    except FileNotFoundError:
+        sys.exit("python3.14 (or any Python 3.11+) is required for tomllib")
+
+import tomllib
+
 REPO = Path(__file__).resolve().parents[2]
-VIL = Path(__file__).resolve().parent / "miryoku-refactor.vil"
+TOML = REPO / "manual" / "vial" / "keymap.toml"
 OUT = (
     REPO
     / "platforms/darwin/home/.config/karabiner/assets/complex_modifications/miryoku.json"
@@ -40,6 +58,7 @@ KEYS = {
     "KC_ENTER": "return_or_enter", "KC_DELETE": "delete_forward",
     "KC_ESCAPE": "escape", "KC_CAPSLOCK": "caps_lock",
     "KC_PGUP": "page_up", "KC_PGDOWN": "page_down",
+    "KC_HOME": "home", "KC_END": "end",
     "KC_UP": "up_arrow", "KC_DOWN": "down_arrow", "KC_LEFT": "left_arrow",
     "KC_RIGHT": "right_arrow",
 }
@@ -51,6 +70,7 @@ MODS = {
     "SGUI": ["left_shift", "left_command"],
     "MEH": ["left_control", "left_option", "left_shift"],
     "RCG": ["right_control", "right_command"],
+    "LCG": ["left_control", "left_command"],
 }
 OSM = {
     "MOD_LCTL": "left_control", "MOD_LALT": "left_option",
@@ -58,48 +78,86 @@ OSM = {
     "MOD_RCTL": "right_control", "MOD_RALT": "right_option",
     "MOD_RGUI": "right_command", "MOD_RSFT": "right_shift",
 }
-DROP = ("KC_MS_", "KC_WH_", "KC_BTN", "KC_VOL", "KC_BRI")
 
-TRIGGERS = {
-    4: ("miryoku_l1", "left_command", "tab"),
-    5: ("miryoku_l2", "spacebar", "spacebar"),
-    6: ("miryoku_l3", "right_command", "delete_or_backspace"),
-    7: ("miryoku_l4", "right_option", "return_or_enter"),
+MOUSE_MOVE = 1536
+MOUSE_WHEEL = 32
+MOUSE_KEYS = {
+    "KC_MS_U": {"mouse_key": {"y": -MOUSE_MOVE}},
+    "KC_MS_D": {"mouse_key": {"y": MOUSE_MOVE}},
+    "KC_MS_L": {"mouse_key": {"x": -MOUSE_MOVE}},
+    "KC_MS_R": {"mouse_key": {"x": MOUSE_MOVE}},
+    "KC_WH_U": {"mouse_key": {"vertical_wheel": -MOUSE_WHEEL}},
+    "KC_WH_D": {"mouse_key": {"vertical_wheel": MOUSE_WHEEL}},
+    "KC_WH_L": {"mouse_key": {"horizontal_wheel": MOUSE_WHEEL}},
+    "KC_WH_R": {"mouse_key": {"horizontal_wheel": -MOUSE_WHEEL}},
+    "KC_BTN1": {"pointing_button": "button1"},
+    "KC_BTN2": {"pointing_button": "button2"},
 }
-LETTER_COLS = (1, 2, 3, 4, 5, 7, 8, 9, 10, 11)
+
+TRIGGERS = [
+    (1, "miryoku_l1", "left_command", "tab"),
+    (2, "miryoku_l2", "spacebar", "spacebar"),
+    (3, "miryoku_l3", "right_command", "delete_or_backspace"),
+    (4, "miryoku_l4", "right_option", "return_or_enter"),
+]
+THUMB_FROM = ["left_command", "spacebar", "right_command", "right_option"]
 DEVICE = {"type": "device_if", "identifiers": [{"is_built_in_keyboard": True}]}
 KITTY = {
     "type": "frontmost_application_if",
     "bundle_identifiers": [r"^net\.kovidgoyal\.kitty$"],
 }
-CHAIN_OVERRIDES = {
+
+# kitty+tmux chain: synthesized ctrl+tab events bypass complex modifications
+# (they never re-enter the rules), so emit the tmux window bindings directly
+# (.tmux.conf: bind -n C-M-n/C-M-p next/previous-window) when kitty is frontmost
+APP_OVERRIDES = {
     (2, "e"): [{"key_code": "p", "modifiers": ["left_control", "left_option"]}],
     (2, "r"): [{"key_code": "n", "modifiers": ["left_control", "left_option"]}],
-    (2, "g"): [{"key_code": "l", "modifiers": ["left_control"]}],
 }
 
-dropped = []
+# built-in-only divergences from keymap.toml (Vial keyboards keep TOML values)
+BUILTIN_OVERRIDES = {
+    (2, "w"): [{"key_code": "left_arrow", "modifiers": ["left_control"]}],
+    (2, "t"): [{"key_code": "right_arrow", "modifiers": ["left_control"]}],
+}
+
+SKIP_LAYERS = {5}  # media/F: real keys exist on the built-in keyboard
+
+
+def unwrap(token):
+    """Return (mods, key_token) for (possibly nested) modifier wrappers."""
+    m = re.fullmatch(r"(LCTL|LALT|LGUI|LSFT|RCTL|RALT|RGUI|RSFT|SGUI|MEH|RCG|LCG)\((.*)\)", token)
+    if not m:
+        return [], token
+    mods, inner = unwrap(m.group(2))
+    return MODS[m.group(1)] + mods, inner
+
+
+def tap_key(token):
+    """Return the tap keycode of KC_X / mod-tap (LCTL_T(KC_F)) / layer-tap (LT1(KC_TAB))."""
+    m = re.fullmatch(r"(?:[A-Z]+_T|LT\d+)\((.*)\)", token)
+    return m.group(1) if m else token
 
 
 def parse(token):
-    """Return a list of `to` events, [] for block, or None for passthrough."""
+    """Return a list of `to` events, [] for block (KC_NO), or None for passthrough (KC_TRNS)."""
     if token == "KC_TRNS":
         return None
     if token == "KC_NO":
         return []
-    if any(token.startswith(p) for p in DROP):
-        dropped.append(token)
-        return []
+    if token in MOUSE_KEYS:
+        return [MOUSE_KEYS[token]]
     m = re.fullmatch(r"OSM\((MOD_\w+)\)", token)
     if m:
-        return [{"key_code": OSM[m.group(1)]}]
-    m = re.fullmatch(r"(LCTL|LALT|LGUI|LSFT|RCTL|RALT|RGUI|RSFT|SGUI|MEH|RCG)\((\w+)\)", token)
-    if m:
-        key = KEYS[m.group(2)]
-        return [{"key_code": key, "modifiers": MODS[m.group(1)]}]
-    key = KEYS.get(token)
+        return [{"sticky_modifier": {OSM[m.group(1)]: "toggle"}, "repeat": False}]
+    mods, inner = unwrap(token)
+    if inner in MOUSE_KEYS:
+        return [MOUSE_KEYS[inner]]
+    key = KEYS.get(inner)
     if key is None:
         raise ValueError("unhandled token: " + token)
+    if mods:
+        return [{"key_code": key, "modifiers": mods}]
     return [{"key_code": key}]
 
 
@@ -122,37 +180,41 @@ def manip(frm, to, var=None, simultaneous=None, extra=None):
 
 
 def main():
-    vil = json.loads(VIL.read_text())
-    layout = vil["layout"]
-    base = layout[0]
-    letters = {
-        (r, c): KEYS[base[r][c]]
-        for r in range(3)
-        for c in LETTER_COLS
-    }
+    data = tomllib.loads(TOML.read_text())
+    layers = {layer["index"]: layer for layer in data["layer"]}
+    base_rows = layers[0]["rows"]
+
+    letters = {}
+    for r in range(3):
+        for c in range(10):
+            letters[(r, c)] = KEYS[tap_key(base_rows[r][c])]
 
     rules = []
     layer_names = {
         1: "numbers/symbols",
         2: "navigation",
         3: "shifted symbols",
-        4: "mouse-layer remnant",
+        4: "mouse layer",
     }
     for layer in (1, 2, 3, 4):
+        if layer in SKIP_LAYERS:
+            continue
         var = "miryoku_l%d" % layer
         mans = []
-        for c, (_v, frm, _tap) in sorted(TRIGGERS.items()):
-            to = parse(layout[layer][3][c])
+        for idx, frm in enumerate(THUMB_FROM):
+            to = parse(layers[layer]["thumbs"][idx])
             if to is None:
                 continue
             mans.append(manip(frm, to, var=var))
         for (r, c), key in sorted(letters.items()):
-            to = parse(layout[layer][r][c])
+            to = parse(layers[layer]["rows"][r][c])
             if to is None:
                 continue
-            if (layer, key) in CHAIN_OVERRIDES:
+            if (layer, key) in BUILTIN_OVERRIDES:
+                to = BUILTIN_OVERRIDES[(layer, key)]
+            if (layer, key) in APP_OVERRIDES:
                 mans.append(
-                    manip(key, CHAIN_OVERRIDES[(layer, key)], var=var, extra=[KITTY])
+                    manip(key, APP_OVERRIDES[(layer, key)], var=var, extra=[KITTY])
                 )
             mans.append(manip(key, to, var=var))
         rules.append(
@@ -173,7 +235,7 @@ def main():
         )
 
     mans = []
-    for _c, (var, frm, tap) in sorted(TRIGGERS.items()):
+    for _layer, var, frm, tap in TRIGGERS:
         mans.append(
             {
                 "type": "basic",
@@ -193,16 +255,22 @@ def main():
     )
 
     mans = []
-    for combo in vil.get("combo", []):
-        k1, k2, k3, k4, action = combo[:5]
-        if k1 == "KC_NO" or k2 == "KC_NO" or k3 != "KC_NO" or k4 != "KC_NO":
+    for combo in data.get("combo", []):
+        keys = [k for k in combo["keys"] if k != "KC_NO"]
+        if len(keys) != 2:
             continue
+        if re.fullmatch(r"MO\(\d+\)", combo["action"]):
+            continue  # media/F layer combo — layer not ported
         mans.append(
-            manip(None, parse(action), simultaneous=[KEYS[k1], KEYS[k2]])
+            manip(
+                None,
+                parse(combo["action"]),
+                simultaneous=[KEYS[tap_key(k)] for k in keys],
+            )
         )
     rules.append(
         {
-            "description": "Miryoku: combos (S+D→Esc, F+J→CapsLock, D+F→⇧, J+K→⇧)",
+            "description": "Miryoku: combos (S+D→Esc, F+J→CapsLock, D+F/J+K→sticky ⇧)",
             "manipulators": mans,
         }
     )
@@ -214,10 +282,16 @@ def main():
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(asset, indent=2, ensure_ascii=False) + "\n")
 
-    for r in rules:
-        print("%-70s %3d manipulators" % (r["description"], len(r["manipulators"])))
-    if dropped:
-        print("dropped (blocked, not synthesizable): %s" % ", ".join(sorted(set(dropped))))
+    for rule in rules:
+        print("%-72s %3d manipulators" % (rule["description"], len(rule["manipulators"])))
+    if SKIP_LAYERS:
+        print("skipped layers: %s (media/F not ported)" % ", ".join(map(str, sorted(SKIP_LAYERS))))
+    if BUILTIN_OVERRIDES:
+        for (layer, key) in sorted(BUILTIN_OVERRIDES):
+            print("built-in override: L%d %s" % (layer, key))
+    if APP_OVERRIDES:
+        for (layer, key) in sorted(APP_OVERRIDES):
+            print("app chain override: L%d %s (kitty)" % (layer, key))
     print("wrote %s" % OUT)
 
 

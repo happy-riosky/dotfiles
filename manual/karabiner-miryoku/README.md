@@ -1,17 +1,21 @@
-# Karabiner Miryoku（内置键盘实验）
+# Karabiner Miryoku（内置键盘，对齐 keymap.toml）
 
-把 Miryoku 风格的 Vial(.vil) 键位方案移植为 Karabiner-Elements complex
-modifications：零 UI 操作、仅内置键盘生效、随时秒级回退。
+把 **`manual/vial/keymap.toml`**（三块 Vial 键盘共享布局的单一事实源）中的 34 键
+层方案移植为 Karabiner-Elements complex modifications：零 UI 操作、仅内置键盘
+生效、随时秒级回退。
 
 ## 文件
 
 | 文件 | 作用 |
 |---|---|
-| `miryoku-refactor.vil` | 键位源档（唯一事实源；alike Corne 类 vil 可重命名后覆盖替换） |
-| `gen.py` | 生成器：vil → Karabiner asset |
+| `manual/vial/keymap.toml` | 键位单一事实源（vial 侧管理；gen.py 只读） |
+| `gen.py` | 生成器：keymap.toml → Karabiner asset（需 Python 3.11+，自动以 python3.14 重启） |
 | `rules.sh` | 启停开关（jq 注入/移出 karabiner.json，热重载 ~1s） |
 | `rollback-manifest.txt` | 回退基线（commit `279b8f4` + 原 14 条规则清单与校验命令） |
 | `~/.config/karabiner/assets/…/miryoku.json` | 生成物（勿手改，重新生成即可） |
+
+（2026-10-24 起源档 `miryoku-refactor.vil` 移除：keymap.toml 取代其地位，
+历史版本可从 git 找回。）
 
 ## 触发键（拇指层直译；纯层键，不发射修饰键）
 
@@ -19,32 +23,70 @@ modifications：零 UI 操作、仅内置键盘生效、随时秒级回退。
 |---|---|---|
 | `⌘L` | L1 数字/符号 | `⇥` |
 | `␣` | L2 导航 | `␣` |
-| `⌘R` | L3 shifted 符号 | `⌫` |
-| `⌥R` | L4 残留层 | `⏎` |
+| `⌘R` | L3 上档符号 | `⌫` |
+| `⌥R` | L4 鼠标 | `⏎` |
 
-⌘ 只能经层获得：L2-`A`（按住）、L3-`;`（按住），及层内现成快捷键
-（L2 的 `Z/X/C/V` = ⌘Z/X/C/V，L3 的 `G` = ⌘␣）。
+⌘ 只能经层获得：L2 `A`（sticky ⌘）、L3 `;`（sticky ⌘），及层内现成快捷键
+（L2 `Z/X/C/V` = ⌘Z/X/C/V，L3 `␣` = ⌘␣，L4 `Z` = ⌘⇧␣）。
 
-## 层速查
+## 层速查（= keymap.toml，除「有意差异」外逐键一致）
 
 - **L1（⌘L）**：`U I O / J K L / M , .` = 789/456/123（numpad 方位）；
-  `E R` = `[ ]`，`C V` = `{ }`，`W` = ⌃W，`A` = ⌃A；`S D F` = ⌥⇧⌃（按住）；
-  层内 `⌘R/⌥R` 键 = `0` / `.`
+  `E R` = `( )`，`D F` = `[ ]`，`C V` = `{ }`；`Q` = ⌃Q；`T` = ⌥T；
+  `I` = ⌥I；`P` = ⌘⇧P；层内 `⌘R/⌥R` 键 = `0` / `.`
 - **L2（␣）**：`H J K L ;` = `←↓↑→ ⌥⌫`；`Y U I O P` = `⌘← ⌘↓ ⌘↑ ⌘→ ⌦`；
-  `N M , . /` = `⌥← PgDn PgUp ⌥→ ⌥⌦`；`Q W` = ⌘⇥/⇧⇥；`E R` = ⌘⇧[/⌘⇧]；
-  `T` = ⌃;，`G` = ⌘[；`Z X C V` = ⌘Z/X/C/V；`A S D F` = ⌘⌥⇧⌃（按住）
-  - **kitty 前台特例**：`E/R/G` → `⌃⌥p / ⌃⌥n / ⌃l`（补链，见踩坑 2）
-- **L3（⌘R）**：左半 = `` ` ~ ' " : ! @ # $ % ^ & * ( ) ``；
-  右半 = `- = [ ] \ | _ + < > ?`；`J K L ;` = 右⌃⇧⌥⌘（按住）；层内 `␣` 键 = ⌘␣
-- **L4（⌥R）**：`H J K L` = `←↓↑→`；`U I O` = ⌃⌘J/K/L；`Q` = ⌃1，`R` = ⌃;，
-  `T/G` = ⌃↑/⌃↓，`, .` = ⌃←/⌃→；`A ;` = MEH M/H；`Z` = ⌘⇧␣；层内 `⌘L`/`␣` 键 = ⇥/␣
-- **combos**：`S+D` = Esc，`F+J` = CapsLock，`D+F` = ⇧（按住），`J+K` = 右⇧（按住）
+  `N M , . /` = `Home PgDn PgUp End ⌥⌦`；`Q` = ⌘⇥；`E/R` = `⌃⇧⇥/⌃⇥`；
+  **`W/T` = `⌃←/⌃→`（macOS Space 桌面切换；内置专属覆盖，见下）**；
+  `Z X C V` = ⌘Z/X/C/V；`A S D F` = sticky ⌘⌥⇧⌃（单发）；
+  层内 `⌘R/⌥R` 键 = `⌃␣ / ⇧⏎`
+  - **kitty 前台特例**：`E/R` → `⌃⌥p / ⌃⌥n`（tmux 上/下一 window，见
+    `.tmux.conf` 的 `bind -n C-M-p/C-M-n`；合成事件不二次处理，需
+    `APP_OVERRIDES` 显式补链，见踩坑 2）
+- **L3（⌘R）**：左半 = `` ` ~ ' " : ! @ # $ % ^ & *``；
+  右半 = `- = \ | _ + < > ?`；`J K L ;` = sticky 右`⌃⇧⌥⌘`（单发）；
+  层内 `⌘L` 键 = `⇥`、`␣` 键 = `⌘␣`
+- **L4（⌥R）**：完整鼠标层——`E S D F` = 鼠标 `↑←↓→` 移动；
+  `Y C` = 滚上、`V N` = 滚下、`X B` = 滚左/右；`M` = 左键、`/` = 右键；
+  `T/G` = `⌃↑/⌃↓`，`, .` = `⌃←/⌃→`；`H J K L` = 方向键；
+  `U I O` = `⌃⌘J/K/L`；`Q` = ⌃1，`R` = ⌃;；`A ;` = MEH `M/H`；`Z` = ⌘⇧␣；
+  层内 `⌘L/␣` 键 = `⇥/␣`
+- **combos**：`S+D` = Esc，`F+J` = CapsLock，`D+F` / `J+K` = sticky ⇧（单发，
+  等同 keymap.toml 的 `OSM(MOD_LSFT/RSFT)`）
 
-## 翻译规则
+## 翻译规则（gen.py）
 
-- `KC_NO` → 屏蔽键（按下无输出）；鼠标/滚轮/音量/亮度键 Karabiner 无法合成 → 屏蔽或跳过
-- `OSM`（one-shot）→ 按住式修饰键
+- `KC_NO` → 屏蔽（按下无输出）；`KC_TRNS` → passthrough（不生成规则）
+- `OSM(MOD_X)` → `to.sticky_modifier toggle`：单发生效于下一个按键后自动
+  释放，语义 = QMK one-shot；按住期间表现为普通修饰键；菜单栏有粘滞指示器。
+  注意：**鼠标点击不释放 sticky**，除非 Devices 里启用鼠标（Logitech
+  已在 devices 列表，保持启用）
+- `KC_MS_*` → `to.mouse_key`（移动速度 `MOUSE_MOVE=1536`）；`KC_WH_*` →
+  `to.mouse_key` 滚轮（`MOUSE_WHEEL=32`；karabiner 记法：上=负值、左=正值）；
+  `KC_BTN1/2` → `to.pointing_button`。常量在 gen.py 顶部，手感不适改后重新生成
+- 媒体/音量/亮度（consumer key code）Karabiner **可以**合成，但 L5 整层
+  **有意不复刻**（内置键盘顶排有实体媒体/F 键）
+- 嵌套双修饰（`LCTL(LGUI(KC_J))`）原生解析为 `modifiers` 数组
 - 全部规则限定 `device_if: is_built_in_keyboard`，外接键盘不受影响
+
+## 与 keymap.toml 的有意差异
+
+1. 触发键 `⌘L/␣/⌘R/⌥R` ≠ 物理拇指 TAB/SPACE/BSPC/ENTER（内置键盘无多余
+   拇指位；修饰键不发射）
+2. L5 媒体/F 层不复刻（实体键已有；gen.py `SKIP_LAYERS`）
+3. L2 `W/T` = `⌃←/⌃→`（Space 桌面切换，内置专属 `BUILTIN_OVERRIDES`）；
+   Vial 侧 W 保持 `⇧⇥`、T 保持空位
+4. karabiner.json 内置专属规则保留（非本 asset 生成）：`f/j` 按住 = ⌃
+   （与 keymap.toml base 层 `LCTL_T(KC_F)/RCTL_T(KC_J)` 对齐）、CapsLock
+   单按 Esc/按住 ⌃。（2026-10-24 曾有 `a/l` 按住 = ⌘ 的内置专属规则，
+   同日移除——移除后内置 base 层与 keymap.toml 完全零差异，⌘ 仅经层获得，
+   与 Vial 一致）
+5. tap dance / macro / key_override / 各键盘外侧列私有键不移植
+   （如 TD3 D-hold→L1 不在共享 34 键内）
+6. （2026-10-24）kitty 补链从全量 `CHAIN_OVERRIDES` 收窄为 `APP_OVERRIDES`
+   （仅 L2 `E/R`）：keymap.toml 把 E/R 改为 ⌃⇥ 系后，非 kitty 应用直接用
+   原生 ⌃⇥/⌃⇧⇥；kitty/tmux 场景因**合成事件不二次处理**仍需补链
+   `⌃⌥p/⌃⌥n`（物理 ⌃⇥ 的「kitty: ctrl+tab → ⌃⌥p/n」规则继续服务 Vial
+   键盘与物理按键，两者互补）
 
 ## 日常操作
 
@@ -66,30 +108,35 @@ karabiner_cli --set-variables '{"miryoku_l2":0}'   # 恢复
 ## 同步新键位方案
 
 ```bash
-cp /path/to/new.vil manual/karabiner-miryoku/miryoku-refactor.vil   # 覆盖源档
-python3 manual/karabiner-miryoku/gen.py                             # 重新生成
-# → 上节 lint → rules.sh disable && rules.sh enable                 # 刷新注入
+# 1) 改 manual/vial/keymap.toml（Vial 键盘侧另见 vial/README 的 build/flash 流程）
+# 2) 重新生成 + lint + 刷新注入
+python3.14 manual/karabiner-miryoku/gen.py
+# → 上节 lint → rules.sh disable && rules.sh enable
 ```
-
-输入要求：alike（3×6+拇指、12 列矩阵、字母区列位一致）的 Corne 类 vil
-导出均可直接用；键盘几何不同的需先改 `gen.py` 的 `LETTER_COLS`/`TRIGGERS`。
 
 需要手改 `gen.py` 的情形：
 
-- 拇指 tap 键或层↔拇指对应变化（`TRIGGERS`；tap 不读 vil 的 `LTn` 参数）
-- `⌘⇧[/]`、`⌘[` 在新方案中挪位（`CHAIN_OVERRIDES` 同步改）
-- 新 keycode 记号（`KEYS`/`MODS` 白名单补表；未知 token 会直接报错，安全）
-
-非 vil 来源的方案：直接编辑 `miryoku-refactor.vil` 的层数组。
+- 内置专属覆盖变化（`BUILTIN_OVERRIDES`，如 L2 W/T）
+- 前台应用补链变化（`APP_OVERRIDES`，如 L2 E/R 的 kitty/tmux 链）
+- 新增/移除不复刻的层（`SKIP_LAYERS`）
+- 新 keycode 记号（`KEYS`/`MODS`/`MOUSE_KEYS` 白名单补表；未知 token 直接
+  报错，安全）
+- 触发键或 tap 键变化（`TRIGGERS`）
 
 ## 踩坑
 
 1. **键名**：Karabiner 用 `spacebar`/`equal_sign`（非 `space`/`equal`）；
    `jq` 校验不出，必须走 `--lint-complex-modifications`
 2. **合成事件不二次处理**：层规则合成的 `to` 事件不会再经过 complex
-   modifications，物理键盘上「⌘⇧[ → kitty 规则 → ⌃⌥p」的链会断，
-   需 `CHAIN_OVERRIDES` + `frontmost_application_if` 显式补链
+   modifications。典型坑：L2 E/R 合成 ⌃⇥ 后，「kitty: ctrl+tab → ⌃⌥p/n」
+   规则（服务物理键/Vial 键盘）接不住它 → kitty/tmux 里切不了 window。
+   对策：`APP_OVERRIDES` 为层内键直接发目标应用的键（kitty 前台条件）
 3. **karabiner.json 格式**：jq `--indent 4` 会归一化格式（diff 变大但语义
    不变）；大改后可做「减去 Miryoku 规则与基线语义 diff」校验
 4. **combos 延迟**：同按检测给 `s d f j k` 五键带来 ~50ms 延迟
    （profile 级 `simultaneous_threshold_milliseconds` 可调）
+5. **sticky_modifier**：单发生效于下一个**键盘**事件；鼠标点击不释放
+   （需在 Devices 启用鼠标）；多个 sticky 可叠加。生成器对 sticky 事件显式
+   `repeat:false` 防按住抖动
+6. **mouse_key 方向**：垂直滚动上=负值；水平滚动左=**正值**（与垂直不对称，
+   官方文档如此）；速度/手感调 `MOUSE_MOVE`/`MOUSE_WHEEL` 常量
