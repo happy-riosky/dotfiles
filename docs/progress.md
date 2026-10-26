@@ -692,3 +692,21 @@
 后续：alt-shift-up 托盘菜单点击依赖 AeroSpace 的辅助功能权限（未勾选时
       静默失败）；force-assignment 回退数组方案备而未用在 aerospace.md
 ```
+
+```text
+日期：2026-10-26
+环境：darwin
+操作：yazi Tab spot 表通用化并加 Realpath 行：line-count.yazi 重命名/
+      重写为 file-info.yazi（Base 节加 Size 人读行、symlink 加 Realpath
+      行——link_to 相对目标按符号链接父目录拼接并词法归一（一层解析，
+      非 realpath 递归），Cha.is_orphan 标 "(broken)" 红色；wc Counts 节
+      改为插件内按 mime 门控（text/* 与 json/ndjson/js/ini，集合与原
+      spotter 注册一致），wc 路径参数由未入档的 file.path 改 file.url）；
+      yazi.toml 两规则并为 mime="*" 接管全部文件的 Tab spot 表。
+结果：通过
+证据：tests/yazi.lua 经 nvim -l 全绿（新增：绝对/相对/归一 realpath、
+      broken 标记、非文本无 Counts 且 wc 不跑、目录无 Size、人读 Size）；
+      install full --dry-run、scripts/doctor、git diff --check 干净。
+后续：链式符号链接只解析一层（link_to），如需递归 realpath 再议；
+      catch-all 覆盖内置 spotter（无内置 mime 专属 spotter 受影响）。
+```

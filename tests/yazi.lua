@@ -53,7 +53,7 @@ rt.mgr.ratio = { 1, 2, 9998 }
 resize.entry(nil, { args = { "1" } })
 assert_ratio({ 1, 2, 9998 }, "maximum preview ratio")
 
--- line-count: spotter renders wc line/word/byte counts -------------------
+-- file-info: catch-all spotter renders base info, symlink realpath and wc counts
 
 local function chainable(o)
 	return setmetatable(o, { __index = function(self)
@@ -121,7 +121,7 @@ Command = setmetatable({}, {
 	end,
 })
 
-local lc = dofile("home/.config/yazi/plugins/line-count.yazi/main.lua")
+local fi = dofile("home/.config/yazi/plugins/file-info.yazi/main.lua")
 
 local function spot_value(label)
 	for _, row in ipairs(SPOTTED.rows) do
@@ -142,13 +142,13 @@ local function has_row(first)
 end
 
 WC_STDOUT = "      42     210     900 /tmp/notes.txt\n"
-lc:spot({
-	file = { path = "/tmp/notes.txt", cha = { btime = 1000000000, mtime = 1600000000 } },
+fi:spot({
+	file = { url = "/tmp/notes.txt", cha = { btime = 1000000000, mtime = 1600000000, len = 1048576 } },
 	mime = "text/plain",
 })
 assert(
 	vim.deep_equal(WC_ARGV, { "wc", "-lwc", "--", "/tmp/notes.txt" }),
-	"wc invoked with -lwc and the hovered path"
+	"wc invoked with -lwc and the hovered url"
 )
 assert(has_row("Base") and has_row("Counts") and has_row("Plugins"), "renders base, counts and plugins sections")
 assert(spot_value("  Lines:") == "42", "renders line count")
@@ -156,12 +156,70 @@ assert(spot_value("  Words:") == "210", "renders word count")
 assert(spot_value("  Bytes:") == "900", "renders byte count")
 assert(spot_value("  Created:") == os.date("%Y-%m-%d %H:%M:%S", 1000000000), "keeps base created row")
 assert(spot_value("  Modified:") == os.date("%Y-%m-%d %H:%M:%S", 1600000000), "keeps base modified row")
+assert(spot_value("  Size:") == "1.0 MiB", "renders human-readable size")
 assert(spot_value("  Mimetype:") == "text/plain", "keeps base mimetype row")
+assert(not has_row("  Realpath:"), "no realpath row for a regular file")
 assert(spot_value("  Spotter:") == "-", "keeps plugins section with no rules matched")
 assert(SPOTTED.job.mime == "text/plain", "spot receives the job")
 
 -- wc failure renders an error row instead of crashing, base info stays intact
 WC_FAIL = true
-lc:spot({ file = { path = "/tmp/gone.txt", cha = {} }, mime = "text/plain" })
+fi:spot({
+	file = { url = "/tmp/gone.txt", cha = {} },
+	mime = "text/plain",
+})
 assert(spot_value("  Error:") ~= nil, "wc failure renders error row")
 assert(spot_value("  Mimetype:") == "text/plain", "base section survives wc failure")
+
+-- symlink realpath: absolute link target shown as-is (normalized)
+fi:spot({
+	file = {
+		url = "/Users/riosky/.zshrc",
+		link_to = "/Users/riosky/dotfiles/home/.zshrc",
+		cha = { is_link = true },
+	},
+	mime = "text/plain",
+})
+assert(
+	spot_value("  Realpath:") == "/Users/riosky/dotfiles/home/.zshrc",
+	"absolute link target shown as realpath"
+)
+
+-- symlink realpath: relative target resolves against the symlink's directory
+fi:spot({
+	file = {
+		url = "/Users/riosky/.config/yazi/yazi.toml",
+		link_to = "../../dotfiles/home/.config/yazi/yazi.toml",
+		cha = { is_link = true },
+	},
+	mime = "application/json",
+})
+assert(
+	spot_value("  Realpath:") == "/Users/riosky/dotfiles/home/.config/yazi/yazi.toml",
+	"relative target joined with parent dir and normalized"
+)
+
+-- broken symlink marks the realpath row
+fi:spot({
+	file = {
+		url = "/Users/riosky/broken-link",
+		link_to = "/gone/target",
+		cha = { is_link = true, is_orphan = true },
+	},
+	mime = "text/plain",
+})
+assert(
+	spot_value("  Realpath:") == "/gone/target (broken)",
+	"orphan symlink appends (broken) marker"
+)
+
+-- non-text mime: no Counts section, wc never invoked, no Size for dirs
+WC_FAIL, WC_ARGV = nil, nil
+fi:spot({
+	file = { url = "/Users/riosky/Pics/logo.png", cha = { is_dir = true, len = 4096 } },
+	mime = "image/png",
+})
+assert(WC_ARGV == nil, "wc not invoked for non-text mime")
+assert(not has_row("Counts"), "no counts section for non-text mime")
+assert(not has_row("  Size:"), "no size row for directories")
+assert(spot_value("  Mimetype:") == "image/png", "non-text files still render base and plugins sections")

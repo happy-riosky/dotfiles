@@ -28,9 +28,5 @@ url = "*.{md,markdown}"
 run = 'piper -- CLICOLOR_FORCE=1 "$HOME/.config/yazi/scripts/md-preview.sh" $w $t "$1"'
 
 [[plugin.prepend_spotters]]
-mime = "text/*"
-run = "line-count"
-
-[[plugin.prepend_spotters]]
-mime = "application/{json,ndjson,javascript,wine-extension-ini}"
-run = "line-count"
+mime = "*"
+run = "file-info"

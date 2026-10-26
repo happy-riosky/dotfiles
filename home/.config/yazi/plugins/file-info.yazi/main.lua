@@ -2,14 +2,83 @@
 
 local M = {}
 
+-- Mimes that get a `wc -lwc` Counts section; mirrors the spotter rules this
+-- plugin replaced when it generalized from line-count to catch-all.
+local function is_textlike(mime)
+	if mime:sub(1, 5) == "text/" then
+		return true
+	end
+	return mime == "application/json"
+		or mime == "application/ndjson"
+		or mime == "application/javascript"
+		or mime == "application/wine-extension-ini"
+end
+
+-- Lexically normalize an absolute path: collapse "//", "." and ".." segments.
+local function normalize(path)
+	local parts = {}
+	for seg in path:gmatch("[^/]+") do
+		if seg == ".." then
+			if #parts > 0 and parts[#parts] ~= ".." then
+				table.remove(parts)
+			end
+		elseif seg ~= "." then
+			parts[#parts + 1] = seg
+		end
+	end
+	return "/" .. table.concat(parts, "/")
+end
+
+-- Full absolute path of a symlink's target: relative targets resolve against
+-- the symlink's parent directory (one level, like readlink, not realpath).
+local function realpath(file)
+	local raw = file.link_to and tostring(file.link_to) or nil
+	if not raw then
+		return nil
+	end
+	if raw:sub(1, 1) == "/" then
+		return normalize(raw)
+	end
+	local dir = tostring(file.url):match("^(.*)/[^/]+$") or "/"
+	return normalize(dir .. "/" .. raw)
+end
+
+local function human_size(n)
+	local units = { "B", "KiB", "MiB", "GiB", "TiB" }
+	local v, i = n, 1
+	while v >= 1024 and i < #units do
+		v = v / 1024
+		i = i + 1
+	end
+	if i == 1 then
+		return string.format("%d %s", v, units[i])
+	end
+	return string.format("%.1f %s", v, units[i])
+end
+
 local function base_rows(job)
 	local cha = job.file.cha or {}
-	return {
+	local rows = {
 		ui.Row({ "Base" }):style(ui.Style():fg("green")),
 		ui.Row { "  Created:", cha.btime and os.date("%Y-%m-%d %H:%M:%S", math.floor(cha.btime)) or "-" },
 		ui.Row { "  Modified:", cha.mtime and os.date("%Y-%m-%d %H:%M:%S", math.floor(cha.mtime)) or "-" },
-		ui.Row { "  Mimetype:", job.mime },
 	}
+	if not cha.is_dir and cha.len then
+		rows[#rows + 1] = ui.Row { "  Size:", human_size(cha.len) }
+	end
+	rows[#rows + 1] = ui.Row { "  Mimetype:", job.mime }
+	if job.file.link_to then
+		local display = realpath(job.file)
+		if job.file.cha and job.file.cha.is_orphan then
+			display = display .. " (broken)"
+		end
+		local row = ui.Row { "  Realpath:", display }
+		if job.file.cha and job.file.cha.is_orphan then
+			row = row:style(ui.Style():fg("red"))
+		end
+		rows[#rows + 1] = row
+	end
+	return rows
 end
 
 local function counts_rows(output, err)
@@ -69,10 +138,13 @@ local function plugin_rows(job)
 end
 
 function M:spot(job)
-	local output, err = Command("wc"):arg({ "-lwc", "--", tostring(job.file.path) }):output()
+	local sections = { base_rows(job), plugin_rows(job) }
+	if is_textlike(job.mime) then
+		local output, err = Command("wc"):arg({ "-lwc", "--", tostring(job.file.url) }):output()
+		table.insert(sections, 2, counts_rows(output, err))
+	end
 
 	local rows = {}
-	local sections = { base_rows(job), counts_rows(output, err), plugin_rows(job) }
 	for _, section in ipairs(sections) do
 		for _, row in ipairs(section) do
 			rows[#rows + 1] = row
