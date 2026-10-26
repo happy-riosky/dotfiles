@@ -1,9 +1,11 @@
-# Neovim Markdown 阅读环境手册（frogmouth 体验版）
+# Neovim Markdown 手册（阅读环境 + callout 编辑）
 
-由两个插件组成，均通过 `home/.config/nvim/lua/custom/plugins/` 下的 vim.pack 模块加载：
+由两个插件与一个纯 Lua 模块组成，均通过 `home/.config/nvim/lua/custom/plugins/`
+下的模块加载：
 
 - **render-markdown.nvim** — buffer 内渲染 markdown（正文阅读视图）
 - **aerial.nvim** — 大纲侧栏（frogmouth 的 Contents 面板）
+- **markdown.lua** — 纯 Lua 零依赖：选区 ↔ callout 块变换（写作工具）
 
 前置依赖（kickstart 配置已具备）：markdown / markdown_inline treesitter parser、
 mini.icons、Nerd Font、termguicolors。markdown 大纲走 treesitter backend，无需 LSP。
@@ -69,16 +71,38 @@ Checkbox 状态渲染：obsidian.nvim 的 `<cr>` / `<leader>ch` 默认循环
 
 诊断：`:AerialInfo`（backend 检测）。
 
-## 三、维护与回滚
+## 三、Callout 块编辑 — markdown.lua
+
+所有 markdown buffer（含非 vault 的 GitHub README）生效，visual `<leader>mc`
+单一入口，按选区状态分派：
+
+| 选区状态 | 行为 |
+|---|---|
+| 普通文本 | 弹类型选择器（15 种：note/abstract/info/todo/tip/hint/important/success/question/warning/failure/danger/bug/example/quote，经 `vim.ui.select` 走 telescope 浮窗）→ 首行上提为标题（`> [!type] 首行`），其余行加 `> ` 前缀（空行变 `>`） |
+| 已是 callout | 同一选择器变「remove + 类型列表」：remove 剥 `> ` 前缀还原正文（标题降级回正文首行）；选其他类型仅重写 `[!old]` → `[!new]`，保留已有标题 |
+
+- 首行上提为标题后，nvim/Obsidian 以类型色渲染「图标+标题」（render-markdown
+  `quote.lua` 自定义标题路径，无需配置）；空首行退化为无标题（图标+类型名）。
+- GitHub alerts 无自定义标题概念（标题固定为类型名）：marker 行尾随文本折进
+  正文首行渲染，内容不丢、仅无标题色——已知取舍，三方（nvim/Obsidian/GitHub）
+  中此格式的最优交集。
+- 变换后自动重选新范围，可连续操作（wrap → 改类型 → remove）；单次变换 =
+  单次 undo。
+- 渲染预览由 render-markdown.nvim 原生支持（normal 模式即见 callout 样式）。
+- 测试口径：纯函数 `wrap`/`unwrap` 与 `transform`（绕过 ui.select）支持
+  headless 直调，模块导出于 `require('custom.plugins.markdown')`。
+
+## 四、维护与回滚
 
 - **更新插件**：`:lua vim.pack.update({ 'aerial.nvim' })`（render-markdown.nvim 同理），
   lock file（`home/.config/nvim/nvim-pack-lock.json`）自动更新后随仓库提交
 - **调优入口**：侧栏宽度 `layout = { min_width = 20 }`；高亮模式 `highlight.mode`；
   位置 `layout.default_direction = 'prefer_left'`
 - **回滚**：删 `custom/plugins/{aerial,render-markdown}.lua` +
-  `git checkout home/.config/nvim/nvim-pack-lock.json`，跑一次 `./install` 清链接
+  `git checkout home/.config/nvim/nvim-pack-lock.json`，跑一次 `./install` 清链接；
+  callout 工具同理删 `custom/plugins/markdown.lua` 后清链接（无 lock 条目）
 
-## 四、已知注意点
+## 五、已知注意点
 
 - 自定义按键必须挂在 `setup({ keymaps = ... })` 表上（callback table 形式）；
   `on_attach` 回调的是**源 buffer**（markdown buffer）的 attach 事件，不是侧栏

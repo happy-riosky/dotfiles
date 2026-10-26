@@ -14,8 +14,8 @@
 
 可选插件示例保持禁用；自定义加载器（`init.lua` 中的
 `require 'custom.plugins'`）已启用，加载每个 `lua/custom/plugins/*.lua`
-（aerial、flash、lazygit、neo-tree、obsidian、oil、project、render-markdown、
-toggleterm；
+（aerial、flash、lazygit、markdown、neo-tree、obsidian、oil、project、
+render-markdown、toggleterm；
 `<leader>tt` 经 toggleterm.nvim 开关浮动终端，与 `<leader>gg` 的 lazygit 浮窗
 相互独立）。上游 Git 检出、GitHub templates/workflows、生成的 `doc/tags` 与
 上游 `.gitignore` 不受管。后者忽略 lockfile，而个人配置中保留它是有用的。

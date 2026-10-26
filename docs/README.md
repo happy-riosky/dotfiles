@@ -17,7 +17,7 @@
 | [opencode.md](opencode.md) | OpenCode/ECC 配置目录、加载优先级、模型覆写（ocor） |
 | [gh.md](gh.md) | gh CLI 与 gh-dash 扩展：安装、认证、常用命令、gd 启动器、sub-issues 面板、主题跟随 |
 | [neovim.md](neovim.md) | Neovim（Kickstart + vim.pack）受管文件、主题、插件、维护 |
-| [nvim-markdown.md](nvim-markdown.md) | Neovim markdown 阅读环境：render-markdown + aerial |
+| [nvim-markdown.md](nvim-markdown.md) | Neovim markdown：render-markdown + aerial 阅读环境、callout 块编辑 |
 | [obsidian.md](obsidian.md) | Obsidian 官方 CLI/URI 手册；`obs` 包装命令见 manual/obsidian/ |
 | [rmpc.md](rmpc.md) | rmpc/MPD 音乐播放：受管配置、新增下载工作流（.lrc 补 tags + mpu）、歌词排障 |
 | [键盘键位](../manual/keyboards/vial/README.md) | 键盘键位体系：vial（三块 Vial 键盘，keymap.toml 单一事实源）+ [karabiner-miryoku（内置键盘移植）](../manual/keyboards/karabiner-miryoku/README.md)，位于 `manual/keyboards/` |

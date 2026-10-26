@@ -586,3 +586,37 @@
 后续：实机手感：L4 mouse_key 速度常量（MOUSE_MOVE/WHEEL）与 sticky
       修饰适应；Devices 保持 Logitech 鼠标启用（sticky 需鼠标点击释放）。
 ```
+
+```text
+日期：2026-10-26
+环境：darwin
+操作：markdown callout 块编辑落地：新增 lua/custom/plugins/markdown.lua
+      （纯 Lua 零依赖，所有 markdown buffer 生效），visual <leader>mc 单入口
+      ——非 callout 选区弹 15 类型选择器（vim.ui.select → 已配置的
+      telescope-ui-select），首行上提为 [!type] 后标题 + 其余行 "> " 前缀
+      （空行变 ">"，空首行退化无标题且空行保留为正文行、往返不丢行）；
+      已是 callout 时变 remove（剥前缀，标题降级回正文首行）/改类型（仅重写
+      [!old]→[!new]，保留标题），wrap→unwrap 往返无损；变换后重选新范围可
+      连续操作，单次 set_lines = 单次 undo。标题策略经调研定案：渲染侧行为
+      确认为 render-markdown 上游默认（本仓库仅配 checkbox；stub 行 =
+      quote.lua 的 rendered 串），custom_handlers 按语言 key 无法局部覆盖、
+      extmark 不能删行，"GitHub 无标题源码 + 渲染上提首行"不可行；改为
+      生成侧首行上提，nvim/Obsidian 原生以类型色渲染图标+标题，GitHub 把
+      marker 行尾随文本折进正文（内容不丢，查证 mdformat-gfm-alerts /
+      MarkdownTools），三方最优交集。init.lua which-key spec 加 <leader>m
+      组（v 模式，原空闲）；文档：nvim-markdown.md 加「三、Callout 块编辑」
+      节（原三四顺延为四五）+ README/neovim.md 索引行同步；nvim 配置为逐
+      文件软链接，新文件经 ./install full 落链接。
+结果：通过
+证据：nvim --headless --clean -l 冒烟脚本全绿（wrap 首行上提/空首行退化
+      且保留空行/单行选区、unwrap 纯函数、transform 三 action 的 buffer
+      e2e 及 wrap→retype→unwrap 往返还原原始三行、无标题 unwrap 不产生
+      空首行）；真实配置 headless：markdown buffer x 模式 <leader>mc bufmap
+      在位（desc 断言）+ markdown-callout augroup 恰 1 条；
+      nvim-pack-lock.json 零变化（无新插件）；install full --dry-run 与
+      实链、doctor 绿；git diff --check 干净；全套件 link/shell/packages/
+      plugins/termux/tmux/tmux-zen/askai/tinty/vim 绿。
+后续：stylua 本机未装（brew install stylua 后可跑 --check 复核格式，
+      本次按 .stylua.toml 手工对齐）；interactive 选择器路径（telescope
+      浮窗）未自动化覆盖，依赖真实 UI 手测。
+```
