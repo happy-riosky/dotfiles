@@ -57,7 +57,8 @@ Amethyst 的 GUI 偏好单独存储，自定义 YAML 配置优先于 GUI 设置�
 AeroSpace 的 TOML 配置维护在
 `platforms/darwin/home/.config/aerospace/aerospace.toml`，由 `./install full`
 链接到 `~/.config/aerospace/aerospace.toml`。通过链接文件做的修改会立即反映在
-Git 中。
+Git 中。使用指南（基础键位、本仓库自定义配置、跨显示器工作流）见
+[aerospace.md](aerospace.md)。
 
 ## 配置 Hammerspoon Space 控制
 

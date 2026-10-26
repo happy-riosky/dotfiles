@@ -14,6 +14,7 @@
 | 文档 | 内容 |
 |---|---|
 | [theming.md](theming.md) | tinty 主题总纲：受管/运行时布局、各应用接线、排障 |
+| [aerospace.md](aerospace.md) | AeroSpace 使用指南：基础键位、本仓库自定义配置、跨显示器工作流 |
 | [opencode.md](opencode.md) | OpenCode/ECC 配置目录、加载优先级、模型覆写（ocor） |
 | [gh.md](gh.md) | gh CLI 与 gh-dash 扩展：安装、认证、常用命令、gd 启动器、sub-issues 面板、主题跟随 |
 | [neovim.md](neovim.md) | Neovim（Kickstart + vim.pack）受管文件、主题、插件、维护 |
