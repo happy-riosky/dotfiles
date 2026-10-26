@@ -34,6 +34,9 @@ ymdl [-o <dir>] [--dry-run] [--no-update] <url>...
 
 - `-f bestaudio/best -x`：无重编码（YouTube 源多为 opus，Bilibili 源为
   m4a/flac）；`--embed-metadata --embed-thumbnail` 内嵌 tags 与封面。
+- 支持 URL 形态：视频/歌单/频道，及 Bilibili 收藏夹·歌单 medialist（如
+  `https://www.bilibili.com/medialist/detail/ml2487993690`，目录取列表
+  真实标题）；私有收藏夹/大会员内容需下方 cookies 透传。
 - `--download-archive ~/.local/state/ymdl/archive.txt`：重跑同一歌单 URL
   即增量同步，只补新增曲目（archive 为运行时产物，不入库）。
 - 会员/登录内容（如 Bilibili 大会员 hi-res）：env

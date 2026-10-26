@@ -115,6 +115,11 @@ for url in "${URLS[@]}"; do
         printf 'ymdl: 疑似 Bilibili mcdn PCDN 经海外代理不可达。\n' >&2
         printf '  对策见 manual/rmpc/README.md「已知问题」：稍后重跑 / clash 将 bilivideo.cn 设为 DIRECT / YMDL_COOKIES_FROM_BROWSER 透传会员 cookies。\n' >&2
       fi
+      # 已知问题：私有收藏夹/稍后再看/大会员内容需要登录（API -403 等）
+      if grep -Eq 'private favorites list|login to access|premium member|only available for registered|purchase the course' "$log"; then
+        printf 'ymdl: 该内容需要登录（私有收藏夹/稍后再看/大会员/付费课程）。\n' >&2
+        printf '  对策：YMDL_COOKIES_FROM_BROWSER=<browser> 透传 cookies 重跑，见 manual/rmpc/README.md。\n' >&2
+      fi
     fi
     rm -f "$log"
     clean_orphan_thumbs "$ROOT_OUT/$src"
