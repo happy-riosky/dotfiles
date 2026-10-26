@@ -288,6 +288,118 @@ test_yazi_restart_wrapper() {
     fail "y() relaunch without cwd file changed args (zsh)"
 }
 
+test_theme_accent() {
+  # theme 函数：无参 = fzf 挑 scheme 应用（alias→函数转换回归）；
+  # theme current = 查看当前 scheme 与 accent；theme accent <槽位> = 写
+  # accent-slot（config 目录）→ 重 apply 当前 scheme → 刷 generate；
+  # 非法槽位/子命令 usage 退出 2
+  local bin="$TMP_ROOT/theme-bin" fake_root="$TMP_ROOT/theme-fake-root"
+  local out="$TMP_ROOT/theme-tinty.out" gen="$TMP_ROOT/theme-gen.log"
+  local xdg="$TMP_ROOT/theme-xdg" rc
+  mkdir -p "$bin" "$fake_root/scripts/tinty"
+  cat > "$bin/tinty" <<'EOF'
+#!/usr/bin/env sh
+printf "argv=%s\n" "$*" >> "$DOTFILES_TEST_THEME_TINTY_OUT"
+[ "$1" = current ] && printf "base16-catppuccin-frappe\n"
+exit 0
+EOF
+  chmod +x "$bin/tinty"
+  cat > "$bin/fzf" <<'EOF'
+#!/usr/bin/env sh
+printf "base16-fzf-picked\n"
+EOF
+  chmod +x "$bin/fzf"
+  printf '#!/usr/bin/env sh\nprintf "generate\\n" >> "${DOTFILES_TEST_THEME_GEN:-/dev/null}"\n' \
+    > "$fake_root/scripts/tinty/generate"
+  chmod +x "$fake_root/scripts/tinty/generate"
+
+  local shell flags
+  for shell in zsh bash; do
+    if [ "$shell" = zsh ]; then flags=(-df); else flags=(--noprofile --norc); fi
+    rm -rf "$TMP_ROOT/theme-$shell-home"
+    local -a common=(HOME="$TMP_ROOT/theme-$shell-home" XDG_CONFIG_HOME="$xdg-$shell" \
+      PATH="$bin:/usr/bin:/bin" DOTFILES_ROOT="$fake_root" \
+      DOTFILES_TEST_ALIASES="$ROOT/scripts/shell/aliases.sh" \
+      DOTFILES_TEST_THEME_TINTY_OUT="$out" DOTFILES_TEST_THEME_GEN="$gen")
+
+    # theme accent blue：写 0D、查 current、重 apply、跑 generate
+    : > "$out"; : > "$gen"
+    rc="$(env "${common[@]}" /bin/$shell "${flags[@]}" -c \
+      'source "$DOTFILES_TEST_ALIASES"; theme accent blue; printf "RC:%s\n" "$?"')" || \
+      fail "theme accent blue failed to run in $shell"
+    [[ "${rc##*$'\n'}" == 'RC:0' ]] || fail "theme accent blue nonzero rc ($shell): $rc"
+    [ "$(command cat -- "$xdg-$shell/tinted-theming/tinty/accent-slot")" = "0D" ] || \
+      fail "theme accent blue did not write 0D slot ($shell)"
+    grep -q '^argv=current$' "$out" || \
+      fail "theme accent did not query current scheme ($shell)"
+    grep -q '^argv=apply base16-catppuccin-frappe$' "$out" || \
+      fail "theme accent did not re-apply current scheme ($shell)"
+    [ "$(grep -c '^generate$' "$gen")" = 1 ] || \
+      fail "theme accent did not run generate ($shell)"
+
+    # theme accent 0e / base0f：大小写与 base 前缀归一
+    env "${common[@]}" /bin/$shell "${flags[@]}" -c \
+      'source "$DOTFILES_TEST_ALIASES"; theme accent 0e' >/dev/null || \
+      fail "theme accent 0e failed in $shell"
+    [ "$(command cat -- "$xdg-$shell/tinted-theming/tinty/accent-slot")" = "0E" ] || \
+      fail "theme accent 0e did not normalize to 0E ($shell)"
+    env "${common[@]}" /bin/$shell "${flags[@]}" -c \
+      'source "$DOTFILES_TEST_ALIASES"; theme accent base0f' >/dev/null || \
+      fail "theme accent base0f failed in $shell"
+    [ "$(command cat -- "$xdg-$shell/tinted-theming/tinty/accent-slot")" = "0F" ] || \
+      fail "theme accent base0f did not normalize to 0F ($shell)"
+
+    # theme accent（无参）：显示当前槽位
+    rc="$(env "${common[@]}" /bin/$shell "${flags[@]}" -c \
+      'source "$DOTFILES_TEST_ALIASES"; theme accent; printf "RC:%s\n" "$?"')" || \
+      fail "theme accent status failed to run in $shell"
+    [[ "${rc##*$'\n'}" == 'RC:0' ]] || fail "theme accent status nonzero rc ($shell): $rc"
+    [[ "$rc" == *'accent: 0F (brown)'* ]] || \
+      fail "theme accent status wrong output ($shell): $rc"
+
+    # theme current：显示 scheme 与 accent
+    rc="$(env "${common[@]}" /bin/$shell "${flags[@]}" -c \
+      'source "$DOTFILES_TEST_ALIASES"; theme current; printf "RC:%s\n" "$?"')" || \
+      fail "theme current failed to run in $shell"
+    [[ "${rc##*$'\n'}" == 'RC:0' ]] || fail "theme current nonzero rc ($shell): $rc"
+    [[ "$rc" == *'scheme: base16-catppuccin-frappe'* ]] || \
+      fail "theme current missing scheme ($shell): $rc"
+    [[ "$rc" == *'accent: 0F (brown)'* ]] || \
+      fail "theme current missing accent ($shell): $rc"
+    rc="$(env "${common[@]}" /bin/$shell "${flags[@]}" -c \
+      'source "$DOTFILES_TEST_ALIASES"; theme current extra >/dev/null 2>&1; printf "RC:%s\n" "$?"')" || \
+      fail "theme current extra args failed to run in $shell"
+    [[ "$rc" == 'RC:2' ]] || fail "theme current extra args rc != 2 ($shell): $rc"
+
+    # 非法槽位 / 未知子命令 / 多余参数：usage 退出 2 且不写文件不调 tinty
+    : > "$out"
+    rc="$(env "${common[@]}" /bin/$shell "${flags[@]}" -c \
+      'source "$DOTFILES_TEST_ALIASES"; theme accent bogus >/dev/null 2>&1; printf "RC:%s\n" "$?"')" || \
+      fail "theme accent bogus failed to run in $shell"
+    [[ "$rc" == 'RC:2' ]] || fail "theme accent bogus rc != 2 ($shell): $rc"
+    [ "$(command cat -- "$xdg-$shell/tinted-theming/tinty/accent-slot")" = "0F" ] || \
+      fail "theme accent bogus overwrote slot ($shell)"
+    [[ ! -s "$out" ]] || fail "theme accent bogus invoked tinty ($shell)"
+    rc="$(env "${common[@]}" /bin/$shell "${flags[@]}" -c \
+      'source "$DOTFILES_TEST_ALIASES"; theme frobnicate >/dev/null 2>&1; printf "RC:%s\n" "$?"')" || \
+      fail "theme frobnicate failed to run in $shell"
+    [[ "$rc" == 'RC:2' ]] || fail "theme frobnicate rc != 2 ($shell): $rc"
+    rc="$(env "${common[@]}" /bin/$shell "${flags[@]}" -c \
+      'source "$DOTFILES_TEST_ALIASES"; theme accent blue extra >/dev/null 2>&1; printf "RC:%s\n" "$?"')" || \
+      fail "theme accent extra args failed to run in $shell"
+    [[ "$rc" == 'RC:2' ]] || fail "theme accent extra args rc != 2 ($shell): $rc"
+
+    # theme（无参）：fzf 挑选 scheme 后 tinty apply（alias→函数转换回归）
+    : > "$out"
+    rc="$(env "${common[@]}" /bin/$shell "${flags[@]}" -c \
+      'source "$DOTFILES_TEST_ALIASES"; theme; printf "RC:%s\n" "$?"')" || \
+      fail "theme picker failed to run in $shell"
+    [[ "${rc##*$'\n'}" == 'RC:0' ]] || fail "theme picker nonzero rc ($shell): $rc"
+    grep -q '^argv=apply base16-fzf-picked$' "$out" || \
+      fail "theme picker did not apply fzf selection ($shell)"
+  done
+}
+
 test_public_paths
 test_load_order
 test_noninteractive_silence
@@ -297,5 +409,6 @@ test_missing_optional_tools
 test_zoxide_init
 test_conda_darwin_zsh_only
 test_tinty_nvim_guard
+test_theme_accent
 test_yazi_restart_wrapper
 printf 'shell integration tests passed\n'

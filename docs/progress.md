@@ -26,6 +26,41 @@
 ## 记录
 
 ```text
+日期：2026-10-26
+环境：darwin
+操作：tinty-theme.js 的 secondary 钉回 base0A（不跟 accent 槽）。起因：
+      theme accent 切换后 build agent 徽标变色——agent 徽标两条路（config
+      "secondary" 引用、categorical 首位取 secondary hue）都落在 secondary
+      键。钉黄后标识面（build 徽标/附件徽标块）恒 scheme 黄，交互面
+      （accent/markdown/plan 徽标）照跟。用户 config 不动。
+结果：通过
+证据：tests/tinty.sh 新增 test_opencode_build_theme；全套件绿；一次性
+      清理 ~/.config/opencode/themes/tinty-*.json 约 100 个（1.18.26 开机
+      discover 预载磁盘主题，同 name 内容更新有启动竞态，删后全新注册）。
+后续：重启 opencode 生效；theme accent 切换时验证 build 恒黄、plan 跟随。
+```
+
+```text
+日期：2026-10-24
+环境：darwin
+操作：accent 锚点槽位可配置：单一真源
+      <config>/tinted-theming/tinty/accent-slot（08..0F，缺省 0A 黄、产物
+      逐字节回归），theme 函数（aliases.sh，alias→函数）提供 theme current
+      / theme accent <槽位|别名>；generate/tmux hook/lightline/opencode
+      插件接入 {{accent}}，切换 = 写槽位 → tinty apply 当前 scheme → 刷
+      generate。catppuccin 语义黄（语法/warning/图标）与无 tinty 兜底不跟。
+结果：通过
+证据：新增 tests/tinty.sh 并注册进 AGENTS.md（generate/hook/插件断言 +
+      显式 0A 与缺失逐字节一致）；tests/shell.sh test_theme_accent；
+      tests/vim.sh 独立 HOME 三态；评审修复 prune 前缀误伤（tango vs
+      tango-adapted，变异验证）；全套件绿；真机 everforest 切 base0b
+      各锚点面落 #a7c080。
+后续：关键教训——tinty apply 会清空数据目录根下普通文件，accent-slot
+      初版放 <data>/ 被 apply 删除，改放 config 目录；已用中 shell 需重启
+      拿新 theme 函数，运行中 opencode 需重启加载新插件。
+```
+
+```text
 日期：2026-10-07
 环境：darwin
 操作：rmpc/MPD 入库：platforms/darwin/home/.mpdconf（osx 输出、
@@ -563,6 +598,26 @@
 后续：无。
 ```
 ```text
+日期：2026-10-21
+环境：darwin
+操作：ymdl Bilibili 收藏夹/歌单（medialist）支持验证与补齐：调研确认
+      yt-dlp 2026.08.19 原生支持 bilibili.com/medialist/detail/ml*（
+      BilibiliFavoritesList 提取器，目录取 API 返回的收藏夹真实标题，
+      落盘 bilibili/<收藏夹>/上传者 - 标题），ymdl 现状即可下载；补两处
+      缺口——失败诊断新增第二类识别（private favorites list|login to
+      access|premium member 等 → 提示 YMDL_COOKIES_FROM_BROWSER 透传
+      cookies），README 补 URL 形态示例（medialist 收藏夹）。
+结果：通过
+证据：bash -n ymdl 绿；ymdl --dry-run ml2487993690 枚举 21 items；
+      等价参数 + --playlist-items 1 真实下载落盘
+      ~/Music/stream-rip/bilibili/★Playlist/太空赫兹 - 1991 莫斯科郊外
+      ….m4a（35MiB/38.5min AAC），ffprobe 确认 title/artist tags 与
+      mjpeg 封面内嵌、无孤立 jpg，archive 记录 bilibili BV198411e7iP
+      （后续整单重跑自动跳过该条）。
+后续：用户可整单 ymdl <medialist url> 增量拉齐剩余 20 条（含 PCDN
+      风险条目按 README「已知问题」对策处理）。
+```
+```text
 日期：2026-10-24
 环境：darwin
 操作：内置键盘 Karabiner 对齐 vial keymap.toml + 键盘键位体系归位
@@ -619,4 +674,21 @@
 后续：stylua 本机未装（brew install stylua 后可跑 --check 复核格式，
       本次按 .stylua.toml 手工对齐）；interactive 选择器路径（telescope
       浮窗）未自动化覆盖，依赖真实 UI 手测。
+```
+
+```text
+日期：2026-10-26
+环境：darwin
+操作：aerospace 键位重排落地：alt-shift-n/p 接管 move-node-to-monitor
+      （原 ctrl-cmd-n/p）、alt-shift-down 送窗口进空工作区、alt-shift-up
+      osascript 开托盘菜单、alt-f=fullscreen 与 alt-shift-f=floating 互换、
+      删 G/N/P 工作区并恢复 I/U（附缺失字母注释）、删
+      workspace-to-monitor-force-assignment 改走官方手动流；新增
+      docs/aerospace.md 使用指南（基础键位/自定义配置/跨显示器章节）并挂
+      README/macos.md 索引。
+结果：通过
+证据：aerospace reload-config 无报错；config --get 逐键验证；
+      list-workspaces 确认 G/N/P 消失、I/U 创建；git diff --check 干净
+后续：alt-shift-up 托盘菜单点击依赖 AeroSpace 的辅助功能权限（未勾选时
+      静默失败）；force-assignment 回退数组方案备而未用在 aerospace.md
 ```

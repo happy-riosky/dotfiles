@@ -10,6 +10,7 @@ opencode/lazygit/yazi/glow/gh-dash 经 `scripts/tinty/generate` 与启动器跟�
 |---|---|
 | `home/.config/tinted-theming/tinty/config.toml` | 受管 leaf link（本仓库） |
 | `home/.config/tinted-theming/tinty/hooks/{delta,tmux,otty}.sh` | 受管（tinty hooks：按 apply 的 scheme 渲染 delta 样式 hex / tmux-power 状态栏配色 / otty 用户主题） |
+| `~/.config/tinted-theming/tinty/accent-slot` | accent 锚点槽位（机器本地，`theme accent` 写入；tinty 不读写此目录，故不受 apply 清理影响），**不入库** |
 | `home/.tmux/scripts/tmux-power.tmux`、`home/.tmux/scripts/uptime.sh` | 受管（vendored wfxr/tmux-power @ d69c4d7，MIT，许可见 `docs/third-party/tmux-power-MIT.md` / uptime 段纯文本发射器） |
 | `home/.config/lazygit/{config,frappe,latte-theme}.yml` | 受管（lazygit 基础+overlay） |
 | `home/.config/gh-dash/config.yml`、`home/.local/bin/gd` | 受管（gh-dash 主题中立基础配置 / tinty 感知启动器） |
@@ -40,6 +41,8 @@ tinty apply base16-catppuccin-frappe
 | `tinty apply <scheme>` / `tinty cycle` | 切换 / 在 ring 中轮换（默认 frappe(深) ↔ latte(浅)）；kitty/tmux 热更新，nvim/vim 聚焦时跟随 |
 | `tinty list` / `tinty info <scheme>` / `tinty gallery` | 列出 400+ scheme / 查配色明细 / 浏览器预览可直接 Apply |
 | `theme` | fzf 挑选并应用（`aliases.sh` 提供，需 tinty+fzf） |
+| `theme accent [槽位]` | 查看 / 切换 accent 锚点槽位（见下节，需 tinty） |
+| `theme current` | 查看当前 scheme 与 accent 槽位（需 tinty） |
 | `tinty sync` / `tinty update` | `config.toml` 变更后同步 / 更新 schemes 与模板 |
 
 特殊主题速查（纯黑背景 / 纯灰度 / 纯白背景 / 复古仿真）见
@@ -48,6 +51,36 @@ tinty apply base16-catppuccin-frappe
 日常切换**不需要改仓库**：当前 scheme 记在运行时 `current_scheme`，`tinty
 init`（每个交互式 zsh 启动）恢复。定居某个主题后，再更新 `config.toml` 的
 `default-scheme` / `[[rings]]` 并提交。
+
+## accent 槽位（锚点/强调色）
+
+「锚点/强调」色（tmux 状态栏块、vim lightline accent、lazygit 活动边框、
+opencode accent、yazi 选中标记）的单一真源是
+`~/.config/tinted-theming/tinty/accent-slot`（一行槽位号，08..0F），
+**缺失/非法回退 `0A`（黄），与历史逐字节一致**；机器本地，不入库。刻意
+不放 tinty 数据目录——`tinty apply` 会清空数据目录根下的普通文件
+（2026-10-24 实测）。
+
+- **切换**：`theme accent blue`（别名 `red=08 orange=09 yellow=0A
+  green=0B cyan=0C blue=0D magenta=0E brown=0F`，或直接两位十六进制
+  `0E` / `base0e`，大小写不敏感）；`theme accent` 无参查看当前；
+  `theme current` 查看当前 scheme 与 accent。
+- **机制**：写槽位 → `tinty apply "$(tinty current)"`（tinty 对同 scheme
+  重复 apply 无短路、必重跑全部 hooks 并注入调色板 env）→ 刷新
+  `scripts/tinty/generate` 产物。
+- **跟随面**：tmux 状态栏即时（hook 热加载）；opencode ≤3s（插件轮询，
+  主题名带 `-a<槽位>` 后缀换新；`secondary` 键除外，见 opencode 节）；
+  vim lightline 聚焦时（FocusGained 重读）；
+  lazygit/glow/gh-dash 下次经 `lg`/`gl`/`gd` 启动刷新；yazi 下次 `y` 启动
+  或按 `R` 原地重启。
+- **刻意不跟**（catppuccin 语义黄，scheme 原生）：nvim/vim base16 语法
+  高亮、glow 内联码/类名、gh-dash warning、yazi 文件图标/perm_read/
+  title_warn、终端 16 色调色板（zsh/fzf/kitty/bat/otty 走 scheme 的
+  ANSI 色，与锚点无关）、opencode `secondary` 键（build 徽标等标识面，
+  见 opencode 节）。
+- **无 tinty 兜底保持黄**：`.tmux.conf` `#e5c890`、lightline 常量、
+  lazygit `frappe.yml`、opencode `catppuccin-frappe-yellow` 均不读
+  accent-slot。
 
 ## 各应用如何接线
 
@@ -115,9 +148,10 @@ init`（每个交互式 zsh 启动）恢复。定居某个主题后，再更新 
 - **tmux-power 色槽与布局**：hook `hooks/tmux.sh`（delta.sh 同款 env
   契约）渲染 `<data>/tmux-power-colors.conf`（`@tmux_power_theme` +
   `g0..g4` + `_tinty_scheme` 标记），apply/init 时热加载，`.tmux.conf`
-  启动 source。槽位 = 中性海拔 + 黄锚点（与 vim lightline tinty 配色
-  同构）：theme = 纯 base0A 黄（左=会话块 / 右=时刻块，镜像锚点），
-  g0..g3 = base00/01/02/03（状态栏底色 → 内侧渐变段），g4 = base05
+  启动 source。槽位 = 中性海拔 + accent 锚点（与 vim lightline tinty 配色
+  同构；槽位由 `<config>/tinted-theming/tinty/accent-slot` 配置、默认
+  base0A 黄，见「accent 槽位」节）：theme = 纯 accent 色（左=会话块 /
+  右=时刻块，镜像锚点），g0..g3 = base00/01/02/03（状态栏底色 → 内侧渐变段），g4 = base05
   （状态栏前景）。窗口 tab 并入同一海拔语言（vendored [PATCH]）：inactive
   用 w/x 段的 g1、active 用 y 段的 g2（字色同这些段的 theme 色，
   current/last/activity 粗体经 `@tmux_power_window_*_style ''` 显式清空）；
@@ -186,9 +220,19 @@ init`（每个交互式 zsh 启动）恢复。定居某个主题后，再更新 
   （不支持 `~` 展开与命名查找），显式 `-s` 不覆盖。无生成物时 darwin 按
   macOS 外观选内建 dark/light、其余平台透传。
 - **opencode**：`tinty-theme.js`（TUI 插件，必须列在 `tui.json` 的
-  `plugin` 数组，无目录自动发现）读 `current_scheme` 生成
-  `tinty-<system>-<slug>`（每 scheme 一个，dark/light 同值，tmux 内也
-  正确）并 `theme.set`；每 3s 轮询，apply/cycle 后运行中会话即时切换。
+  `plugin` 数组，无目录自动发现）读 `current_scheme` 与 accent 槽位生成
+  `tinty-<system>-<slug>-a<accent>`（每 scheme×accent 一个，dark/light
+  同值，tmux 内也正确）并 `theme.set`；每 3s 轮询，apply/cycle 或
+  `theme accent` 后运行中会话即时切换（install 对同名不重拷，故 accent
+  变更换名生效；同 scheme 旧 accent/无后缀遗留主题文件顺带清理）。
+  accent 槽只灌 `accent`/`markdownEmph`/`markdownBlockQuote`（交互强调面：
+  question/permission 边框与 Confirm、prompt 提示符、plan 徽标）；
+  **`secondary` 恒钉 scheme 黄 base0A**——agent 徽标两条路（本机 config
+  的 `agent.build.color: "secondary"` 引用、categorical 调色板首位取
+  secondary hue）都取它，钉住即 build 徽标等标识面恒黄，跨 opencode 版本
+  收敛（dev 起 agent color 改 hex-only、引用被静默丢弃，categorical 路径
+  兜底仍黄；`agent.plan.color: "primary"` 引用届时失效，plan 徽标落
+  categorical[1] 开始跟 accent，已知漂移）。
   无 tinty 时静默回落 `catppuccin-frappe-yellow`（frappe 单色：双槽同值，
   黄 `#f9e2af` 保留，`T` 翻转明暗无视觉效果）。diff 槽位全部**预混为不
   透明色**（对齐上游生成器 `tint(bg, accent, alpha)` 的做法）：正文 =
@@ -205,8 +249,9 @@ init`（每个交互式 zsh 启动）恢复。定居某个主题后，再更新 
   NormalFloat/FloatBorder→Normal（对齐 toggleterm 同款映射，规避 base16
   模板给 NormalFloat 的 base01 底色——lazygit 不刷窗口底色会整窗露出）。
   vim 的 lightline 用 `tinty` colorscheme（受管
-  `tinty.vim`）动态取当前 scheme 的黄槽 gui0A 作 accent，无 tinty 时
-  内置 frappe 常量兜底。
+  `tinty.vim`）动态取当前 scheme 的 accent 槽（`~/.config/tinted-theming/
+  tinty/accent-slot` 配置、默认 gui0A 黄）作 accent，无 tinty 时内置
+  frappe 常量兜底。
 - **git-delta**：darwin 的 `~/.config/git/config`（受管）设
   `core.pager=delta` 并 include 两个运行时产物：tinted-delta item 生成的
   `tinted-delta-configs-file.gitconfig`（syntax-theme + light），及
@@ -230,10 +275,11 @@ init`（每个交互式 zsh 启动）恢复。定居某个主题后，再更新 
 未装 tinty 时所有接线静默降级，兜底为**单一 frappe 观感**：kitty/tmux 的
 include/source 缺失即忽略、git include 缺失即忽略（delta 用原生默认）、
 nvim/vim/opencode/lazygit 回退 catppuccin-frappe、zsh 守卫跳过。黄 accent 各处保留（tmux `#e5c890` /
-opencode `#f9e2af` / lazygit·vim `#e5c890`）；`latte-theme.yml` 属 tinty
+opencode `#f9e2af` / lazygit·vim `#e5c890`，均不读 accent-slot）；`latte-theme.yml` 属 tinty
 在场时的 variant 陈旧保护，不是无 tinty 兜底；无受管资产的应用
 （glow/gh-dash/kitty/bat/zsh）用内建默认。如需在 Debian/Termux 使用，手动
-`cargo install tinty`（需 Rust 工具链），配置与数据路径完全一致。
+`cargo install tinty`（需 Rust 工具链），配置与数据路径完全一致；accent-slot
+是机器本地文件，新机器缺省回黄。
 
 ## 排障
 
@@ -274,6 +320,11 @@ tinty config --data-dir-path  # 运行时目录；ls 查看生成的主题文件
   `~/.config/otty/themes/` 对应文件首行 `_tinty_scheme` 标记是否为
   当前 scheme；`config show` 确认无内联 `palette-*`/`foreground`/
   `background` 覆盖（颜色 UI 会写回内联，重新 `config unset` 清除）。
+- `theme accent` 后某应用没跟 → 按刷新时序排查：tmux 即时（hook 热加载，
+  手动 `tmux source-file <数据目录>/tmux-power-colors.conf && ~/.tmux/scripts/tmux-power.tmux`）；
+  opencode ≤3s 轮询；vim/lightline 需聚焦（SSH 裸终端重开 vim）；lazygit/
+  glow/gh-dash 须重启（`lg`/`gl`/`gd` 启动时刷新）；yazi 按 `R` 原地重启。
+  `tinty current` 为空时切换命令跳过了 hooks 重渲染，下次 `tinty apply` 补上。
 - 非全屏切主题时标题栏先闪青/白再落主题色 → 已知无害瞬态，非配置问题。
   kitty 的 `macos_titlebar_color background` 靠"透明标题栏 + 垫底 NSView"
   hack 实现（`glfw/cocoa_window.m` 的 `glfwCocoaSetWindowChrome`）：每次

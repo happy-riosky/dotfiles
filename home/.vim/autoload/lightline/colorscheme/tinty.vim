@@ -2,16 +2,27 @@
 " Filename: autoload/lightline/colorscheme/tinty.vim
 " Description: 跟随 tinty 的 lightline 配色——tinted-vim 生成文件暴露的
 " g:tinted_gui*/g:tinted_cterm* 存在时按当前 scheme 动态构建：中性面取
-" gui00-07，accent 恒取黄槽 gui0A（黄 identity 贯穿所有 scheme，深浅
-" scheme 皆自动翻转）；否则内置 catppuccin-frappe 常量兜底（黄 #e5c890）。
-" FocusGained 重建手法见 .vimrc 的 s:TintyRefresh：unlet palette →
-" runtime 本文件 → call lightline#colorscheme()。
+" gui00-07，accent 槽位由 ~/.config/tinted-theming/tinty/accent-slot 配置
+" （缺省 0A 黄，见 docs/theming.md「accent 槽位」）；否则内置
+" catppuccin-frappe 常量兜底（黄 #e5c890）。FocusGained 重建手法见
+" .vimrc 的 s:TintyRefresh：unlet palette → runtime 本文件（重读
+" accent-slot）→ call lightline#colorscheme()。
 " =============================================================================
 
 let s:p = {'normal': {}, 'inactive': {}, 'insert': {}, 'replace': {}, 'visual': {}, 'tabline': {}}
 
+" accent 槽位（accent-slot 文件缺失/非法回退 0A）
+let s:accent_slot = '0A'
+try
+  let s:accent_line = readfile(expand('~/.config/tinted-theming/tinty/accent-slot'), '', 1)
+  if !empty(s:accent_line) && s:accent_line[0] =~# '^\s*0[89A-Fa-f]\s*$'
+    let s:accent_slot = toupper(substitute(s:accent_line[0], '\s', '', 'g'))
+  endif
+catch
+endtry
+
 if exists('g:tinted_gui00')
-  let s:accent = [ '#' . g:tinted_gui0A, str2nr(g:tinted_cterm0A) ]
+  let s:accent = [ '#' . g:['tinted_gui' . s:accent_slot], str2nr(g:['tinted_cterm' . s:accent_slot]) ]
   let s:text   = [ '#' . g:tinted_gui05, str2nr(g:tinted_cterm05) ]
   let s:subtle = [ '#' . g:tinted_gui03, str2nr(g:tinted_cterm03) ]
   let s:faint  = [ '#' . g:tinted_gui02, str2nr(g:tinted_cterm02) ]

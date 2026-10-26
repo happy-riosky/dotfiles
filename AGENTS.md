@@ -77,7 +77,7 @@ EDITOR/VISUAL 默认值——必须在平台 PATH 就绪后（GUI login shell �
 ./install <profile> --dry-run && scripts/doctor
 bash -n install scripts/link scripts/unlink scripts/doctor
 zsh -n home/.zshenv home/.zshrc scripts/shell/load.zsh scripts/shell/aliases.sh
-git diff --check && tests/link.sh && tests/shell.sh && tests/packages.sh && tests/plugins.sh && tests/termux.sh && bash tests/tmux.sh && bash tests/tmux-zen.sh && bash tests/askai.sh
+git diff --check && tests/link.sh && tests/shell.sh && tests/packages.sh && tests/plugins.sh && tests/termux.sh && bash tests/tmux.sh && bash tests/tmux-zen.sh && bash tests/askai.sh && bash tests/tinty.sh
 bash tests/vim.sh # 需要 vim + Lightline 插件
 ```
 

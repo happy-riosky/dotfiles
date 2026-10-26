@@ -5,19 +5,31 @@
 # 重跑 vendored ~/.tmux/scripts/tmux-power.tmux 重建状态栏，再重跑
 # tmux-battery 重插值电池令牌（TPM 同款可执行调用，重建会打回原始令牌，
 # 漏插值则段静默消失）。
-# 设计：中性海拔 + 黄锚点（与 vim lightline tinty 配色同构）——
-#   theme = 纯 base0A 黄（左=会话块 / 右=时刻块，镜像锚点）
+# 设计：中性海拔 + accent 锚点（与 vim lightline tinty 配色同构，槽位由
+# <config>/tinted-theming/tinty/accent-slot 配置、默认 base0A 黄，见
+# docs/theming.md「accent 槽位」）——
+#   theme = 纯 accent 色（左=会话块 / 右=时刻块，镜像锚点）
 #   g0    = base00（状态栏底色 + 锚点块字色）
 #   g1..3 = base01/02/03（内侧渐变段，字色=theme）
 #   g4    = base05（状态栏前景）
 # 海拔槽由 scheme 设计师调好，深浅 scheme 天然和谐；不做混色。
 # prefix 反色指示由 vendored tmux-power 的 [PATCH] 段实现（最左块反色）。
-# 缺 env 即静默退出保留旧产物（首行 _tinty_scheme 标记陈旧）。成功零输出；
-# 槽位语义见 docs/theming.md。
+# 缺 env 即静默退出保留旧产物。成功零输出；槽位语义见 docs/theming.md。
 set -euo pipefail
 
 data_dir="${XDG_DATA_HOME:-$HOME/.local/share}/tinted-theming/tinty"
 out="$data_dir/tmux-power-colors.conf"
+
+# accent 槽位：08..0F，默认 0A；读 config 目录（tinty apply 会清空数据
+# 目录根下普通文件）
+accent_slot="0A"
+accent_file="${XDG_CONFIG_HOME:-$HOME/.config}/tinted-theming/tinty/accent-slot"
+if [ -r "$accent_file" ]; then
+	candidate="$(tr -d '[:space:]' < "$accent_file" | tr 'a-f' 'A-F')"
+	case "$candidate" in
+		08|09|0A|0B|0C|0D|0E|0F) accent_slot="$candidate" ;;
+	esac
+fi
 
 comp() {
 	local name="TINTY_SCHEME_PALETTE_BASE$1_RGB_$2"
@@ -45,14 +57,14 @@ p01="$(rgb 01)" || exit 0
 p02="$(rgb 02)" || exit 0
 p03="$(rgb 03)" || exit 0
 p05="$(rgb 05)" || exit 0
-p0a="$(rgb 0A)" || exit 0
+pac="$(rgb "$accent_slot")" || exit 0
 
 read -r bg_r bg_g bg_b <<<"$p00"
 read -r e1_r e1_g e1_b <<<"$p01"
 read -r e2_r e2_g e2_b <<<"$p02"
 read -r e3_r e3_g e3_b <<<"$p03"
 read -r fg_r fg_g fg_b <<<"$p05"
-read -r ac_r ac_g ac_b <<<"$p0a"
+read -r ac_r ac_g ac_b <<<"$pac"
 
 mkdir -p "$data_dir"
 {

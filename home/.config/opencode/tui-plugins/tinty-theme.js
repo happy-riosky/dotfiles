@@ -1,23 +1,28 @@
 // Follow the tinty (tinted-theming) scheme live.
 //
 // Reads <tinty-data>/current_scheme, converts the applied base16/base24
-// palette into an opencode theme named "tinty-<system>-<slug>", installs it
-// and re-applies whenever the scheme changes (poll). dark and light variants
-// carry the same colors, so background auto-detection (unreliable inside
-// tmux) becomes irrelevant. Requires tinty; without one this plugin is inert
-// and the tui.json default theme stays.
+// palette into an opencode theme named "tinty-<system>-<slug>-a<accent>",
+// installs it and re-applies on scheme/accent change (3s poll). The accent
+// anchor comes from <tinty-config>/accent-slot (08..0F, default 0a yellow,
+// see docs/theming.md; lives in the config dir because `tinty apply` wipes
+// regular files at the data-dir root). `secondary` stays pinned to base0a —
+// see buildTheme. dark/light carry the same colors so background detection
+// never matters. Requires tinty; without it this plugin is inert and the
+// tui.json default theme stays.
 //
-// Declared in tui.json under "plugin" (TUI plugins must be listed there;
-// there is no directory auto-discovery). Generated theme files under
-// ~/.config/opencode/themes/tinty-*.json are runtime artifacts.
+// Declared in tui.json under "plugin". Theme files under
+// ~/.config/opencode/themes/tinty-*.json are runtime artifacts, pruned of
+// stale names on each apply.
 
 import fs from "node:fs"
 import path from "node:path"
 
 const POLL_MS = 3000
 const PREFIX = "tinty-"
+const DEFAULT_ACCENT = "0a"
 
 const DATA_DIR = `${process.env.XDG_DATA_HOME || `${process.env.HOME}/.local/share`}/tinted-theming/tinty`
+const CONFIG_DIR = `${process.env.XDG_CONFIG_HOME || `${process.env.HOME}/.config`}/tinted-theming/tinty`
 const THEMES_DIR = `${process.env.XDG_CONFIG_HOME || `${process.env.HOME}/.config`}/opencode/themes`
 
 // base16/base24 scheme ids look like "<system>-<slug>" e.g.
@@ -27,12 +32,18 @@ export function parseSchemeId(id) {
   return match ? { system: match[1], slug: match[2] } : undefined
 }
 
-// One theme file per scheme; palettes are immutable, so re-installing an
-// existing name (install() copies only when the destination is missing)
-// never serves stale colors.
-export function themeNameFor(parsed) {
+// Accent slot from <config>/accent-slot (one line, 08..0F); missing or
+// malformed falls back to yellow 0a.
+export function parseAccentSlot(raw) {
+  const slot = String(raw || "").trim().toLowerCase()
+  return /^0[89a-f]$/.test(slot) ? slot : DEFAULT_ACCENT
+}
+
+// install() never re-copies an existing name, so the accent slot is part of
+// the theme name.
+export function themeNameFor(parsed, accent = DEFAULT_ACCENT) {
   const slug = String(parsed.slug).toLowerCase().replace(/[^a-z0-9-]+/g, "-")
-  return `${PREFIX}${parsed.system}-${slug}`
+  return `${PREFIX}${parsed.system}-${slug}-a${accent}`
 }
 
 // Scheme YAML stores the palette under a `palette:` block as
@@ -54,8 +65,9 @@ export function parsePalette(yaml) {
 // scheme lightness (base00 luminance >= 128 is light: those accents are
 // mid-dark colors where a heavy blend swallows the dark text); delta.sh
 // mirrors the rule.
-export function buildTheme(palette) {
+export function buildTheme(palette, accent = DEFAULT_ACCENT) {
   const c = (key) => palette[key]
+  const anchor = c(`base${accent}`)
   const luminance = (key) => {
     const h = palette[key].slice(1)
     const part = (i) => Number.parseInt(h.slice(i, i + 2), 16)
@@ -74,8 +86,11 @@ export function buildTheme(palette) {
   const pair = (value) => ({ dark: value, light: value })
   const entries = {
     primary: c("base0d"),
+    // secondary 恒 scheme 黄、不跟 accent 槽：agent 徽标两条路（config
+    // "secondary" 引用、categorical 首位取 secondary hue）都取它，钉住即
+    // build 徽标恒黄；交互强调面由 accent 键承担。见 docs/theming.md。
     secondary: c("base0a"),
-    accent: c("base0a"),
+    accent: anchor,
     error: c("base08"),
     warning: c("base09"),
     success: c("base0b"),
@@ -105,8 +120,8 @@ export function buildTheme(palette) {
     markdownLink: c("base0d"),
     markdownLinkText: c("base0c"),
     markdownCode: c("base0b"),
-    markdownBlockQuote: c("base0a"),
-    markdownEmph: c("base0a"),
+    markdownBlockQuote: anchor,
+    markdownEmph: anchor,
     markdownStrong: c("base09"),
     markdownHorizontalRule: c("base04"),
     markdownListItem: c("base0d"),
@@ -130,6 +145,17 @@ export function buildTheme(palette) {
   }
 }
 
+// Prune predicate for `base` (theme name minus "-a<slot>"): stale = legacy
+// "<base>.json" or another accent "<base>-a<slot>.json". The exact-slot tail
+// match keeps sibling schemes (tango vs tango-adapted) intact.
+export function isStaleThemeFile(base, currentFile, file) {
+  if (!file.endsWith(".json")) return false
+  const stem = file.slice(0, -5)
+  if (stem === base) return true
+  if (!stem.startsWith(`${base}-a`)) return false
+  return file !== currentFile && /^0[89a-f]$/.test(stem.slice(base.length + 2))
+}
+
 function readSchemeTheme(dataDir) {
   let id
   try {
@@ -145,21 +171,24 @@ function readSchemeTheme(dataDir) {
   } catch {
     return undefined
   }
+  let accent = DEFAULT_ACCENT
+  try {
+    accent = parseAccentSlot(fs.readFileSync(path.join(CONFIG_DIR, "accent-slot"), "utf8"))
+  } catch {}
   const palette = parsePalette(yaml)
-  return palette ? { id: id.trim(), name: themeNameFor(parsed), theme: buildTheme(palette) } : undefined
+  return palette
+    ? { id: id.trim(), name: themeNameFor(parsed, accent), theme: buildTheme(palette, accent) }
+    : undefined
 }
 
 async function apply(api, state) {
   if (!api.theme || !api.theme.set) return
   const scheme = readSchemeTheme(DATA_DIR)
-  if (!scheme || scheme.id === state.applied) return
+  if (!scheme || scheme.name === state.applied) return
   const json = `${JSON.stringify(scheme.theme, null, 2)}\n`
 
-  // Write the theme file directly: palettes are immutable per scheme, so an
-  // idempotent overwrite is always correct and install()'s copy-only-when-
-  // missing semantics can never serve stale colors. The file sits next to the
-  // managed theme symlinks as a runtime artifact (like kitty's
-  // current-theme.conf). install() then registers the name with the TUI.
+  // Write the theme file (runtime artifact) directly, then install
+  // registers the name with the TUI.
   let themeFile
   try {
     fs.mkdirSync(THEMES_DIR, { recursive: true })
@@ -174,8 +203,18 @@ async function apply(api, state) {
   } catch {}
 
   if (api.theme.set(scheme.name) || api.theme.selected === scheme.name) {
-    state.applied = scheme.id
+    state.applied = scheme.name
   }
+
+  // Prune stale theme files for this scheme (other accents / legacy names).
+  const base = scheme.name.slice(0, -4)
+  try {
+    for (const f of fs.readdirSync(THEMES_DIR)) {
+      if (isStaleThemeFile(base, `${scheme.name}.json`, f)) {
+        fs.rmSync(path.join(THEMES_DIR, f), { force: true })
+      }
+    }
+  } catch {}
 }
 
 export default {
