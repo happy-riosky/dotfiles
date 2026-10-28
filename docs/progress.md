@@ -26,6 +26,27 @@
 ## 记录
 
 ```text
+日期：2026-10-28
+环境：darwin
+操作：yazi shift-o（open --interactive）下拉加 Browser 项：
+      yazi.toml 新 opener browser（for = "macos"，run 调
+      home/.config/yazi/scripts/open-browser.sh %s）并挂入 text/* 与
+      url="*" 两规则的 use 列表（HTML 归 text/*，PDF 等未匹配归
+      catch-all；image/*、folder 不加）。脚本经 NSWorkspace
+      URLForApplicationToOpenURL("https:")（AppKit，非 Foundation）
+      解析默认浏览器 bundle id 后 open -b 打开——裸 open 走文件类型
+      关联而非默认浏览器。
+结果：通过
+证据：JXA 解析返回 com.microsoft.edgemac；脚本真机打开 plain.html
+      与含空格文件名（exit 0，Edge file:// 标签页）；tomllib 解析
+      yazi.toml 通过；install --dry-run、doctor（open-browser.sh
+      新链接 OK）与全套件（link/shell/packages/plugins/termux/
+      tmux/tmux-zen/askai/tinty/vim/yazi.lua）+ git diff --check 绿。
+后续：WSL/Termux 下拉不出现该项（for = macos）；SVG 属 image/* 无
+      此项，需要再挂。
+```
+
+```text
 日期：2026-10-26
 环境：darwin
 操作：tinty-theme.js 的 secondary 钉回 base0A（不跟 accent 槽）。起因：

@@ -11,16 +11,17 @@ image_quality = 90
 
 [opener]
 zed = [{ run = 'zed %s', desc = "Zed", for = "macos" }]
+browser = [{ run = '"$HOME/.config/yazi/scripts/open-browser.sh" %s', desc = "Browser", for = "macos" }]
 
 [open]
 prepend_rules = [
 	{ mime = "folder/*",  use = ["edit", "zed", "open", "reveal"] },
-	{ mime = "text/*",    use = ["edit", "zed", "reveal"] },
+	{ mime = "text/*",    use = ["edit", "zed", "browser", "reveal"] },
 	{ mime = "application/{json,ndjson,javascript,wine-extension-ini}", use = ["edit", "zed", "reveal"] },
 	{ mime = "image/*",   use = ["open", "zed", "reveal"] },
 	{ mime = "{audio,video}/*", use = ["play", "zed", "reveal"] },
 	{ mime = "inode/empty",    use = ["edit", "zed", "reveal"] },
-	{ url = "*",          use = ["open", "zed", "reveal"] },
+	{ url = "*",          use = ["open", "zed", "browser", "reveal"] },
 ]
 
 [[plugin.prepend_previewers]]
