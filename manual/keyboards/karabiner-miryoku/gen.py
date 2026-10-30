@@ -167,13 +167,17 @@ def parse(token, sticky_osm=True):
 
 
 def manip(frm, to, var=None, simultaneous=None, extra=None):
+    # `modifiers.optional: any` on every from: layer keys must keep matching
+    # while a layer modifier (sticky latch or held `to` modifier) is active —
+    # otherwise the key falls through as mod+letter instead of its layer
+    # mapping (e.g. space+s held + j must be opt+down_arrow, not opt+j).
     if simultaneous:
         src = {
             "simultaneous": [{"key_code": k} for k in simultaneous],
             "modifiers": {"optional": ["any"]},
         }
     else:
-        src = {"key_code": frm}
+        src = {"key_code": frm, "modifiers": {"optional": ["any"]}}
     m = {"type": "basic", "from": src}
     if to:
         m["to"] = to
@@ -215,7 +219,34 @@ def main():
                 continue
             mans.append(manip(frm, to, var=var))
         for (r, c), key in sorted(letters.items()):
-            to = parse(layers[layer]["rows"][r][c])
+            token = layers[layer]["rows"][r][c]
+            m = re.fullmatch(r"OSM\((MOD_\w+)\)", token)
+            if m:
+                # official sticky-key dual mode (== QMK OSM tap/hold):
+                # hold -> plain modifier, tap -> one-shot sticky.
+                # Non-lazy `to`: the modifier is really held at OS level, so
+                # layer-mapped keys fired via `optional: any` froms inherit
+                # it (space+s held + j -> opt+down_arrow).
+                mod = OSM[m.group(1)]
+                mans.append(
+                    {
+                        "type": "basic",
+                        "from": {
+                            "key_code": key,
+                            "modifiers": {"optional": ["any"]},
+                        },
+                        "to": [{"key_code": mod}],
+                        "to_if_alone": [
+                            {"sticky_modifier": {mod: "toggle"}, "repeat": False}
+                        ],
+                        "conditions": [
+                            {"type": "variable_if", "name": var, "value": 1},
+                            DEVICE,
+                        ],
+                    }
+                )
+                continue
+            to = parse(token)
             if to is None:
                 continue
             if (layer, key) in BUILTIN_OVERRIDES:

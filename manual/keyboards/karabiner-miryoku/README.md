@@ -37,13 +37,13 @@
   `N M , . /` = `Home PgDn PgUp End ⌥⌦`；`Q` = ⌘⇥；`E/R` = `⌃⇧⇥/⌃⇥`；
   `W/T` = `⌃←/⌃→`（macOS Space 桌面切换，2026-10-24 起 keymap.toml
   统一，四端一致）；
-  `Z X C V` = ⌘Z/X/C/V；`A S D F` = sticky ⌘⌥⇧⌃（单发）；
+  `Z X C V` = ⌘Z/X/C/V；`A S D F` = ⌘⌥⇧⌃（点按 sticky 单发 / 按住=普通修饰且层内键继承——如 `␣+s 按住+j` = `⌥↓`、双修饰按住可叠加）；
   层内 `⌘R/⌥R` 键 = `⌃␣ / ⇧⏎`
   - **kitty 前台特例**：`E/R` → `⌃⌥p / ⌃⌥n`（tmux 上/下一 window，见
     `.tmux.conf` 的 `bind -n C-M-p/C-M-n`；合成事件不二次处理，需
     `APP_OVERRIDES` 显式补链，见踩坑 2）
 - **L3（⌘R）**：左半 = `` ` ~ ' " : ! @ # $ % ^ & *``；
-  右半 = `- = \ | _ + < > ?`；`J K L ;` = sticky 右`⌃⇧⌥⌘`（单发）；
+  右半 = `- = \ | _ + < > ?`；`J K L ;` = 右`⌃⇧⌥⌘`（点按 sticky 单发 / 按住=普通修饰）；
   层内 `⌘L` 键 = `⇥`、`␣` 键 = `⌘␣`
 - **L4（⌥R）**：完整鼠标层——`E S D F` = 鼠标 `↑←↓→` 移动；
   `Y C` = 滚上、`V N` = 滚下、`X B` = 滚左/右；`M` = 左键、`/` = 右键；
@@ -57,13 +57,14 @@
 ## 翻译规则（gen.py）
 
 - `KC_NO` → 屏蔽（按下无输出）；`KC_TRNS` → passthrough（不生成规则）
-- `OSM(MOD_X)` → 层内映射为 `to.sticky_modifier toggle`：单发生效于下一
-  个按键后自动释放，语义 = QMK one-shot；按住期间表现为普通修饰键；菜单
-  栏有粘滞指示器。注意：**鼠标点击不释放 sticky**，除非 Devices 里启用
-  鼠标（Logitech 已在 devices 列表，保持启用）。**combo action 里的
-  `OSM` 降级为瞬时按住式修饰键**（有意差异 7）；combos 的
-  `from.simultaneous` 带 `modifiers.optional:[any]`（= QMK 非 mod-aware
-  combo，修饰键/sticky 激活时同按仍触发）
+- `OSM(MOD_X)` → 官方 sticky 键双模式（= QMK OSM tap/hold 语义）：
+  `to: [mod]`（按住=普通修饰，真实按在 OS 层）+ `to_if_alone:
+  [sticky toggle]`（点按=单发，下一键自动释放）；菜单栏有粘滞指示器；
+  **鼠标点击不释放 sticky**，除非 Devices 启用鼠标。层键 `from` 均带
+  `modifiers.optional:[any]`：修饰按住/闩锁时层映射照常命中且输出继承
+  修饰（`␣+s+j` = `⌥↓` 而非 `⌥j`）。**combo action 里的 `OSM` 降级为
+  瞬时按住式修饰键**（有意差异 7）；combos 的 `from.simultaneous` 同带
+  `optional:[any]`（= QMK 非 mod-aware combo）
 - `KC_MS_*` → `to.mouse_key`（移动速度 `MOUSE_MOVE=1536`）；`KC_WH_*` →
   `to.mouse_key` 滚轮（`MOUSE_WHEEL=32`；karabiner 记法：上=负值、左=正值）；
   `KC_BTN1/2` → `to.pointing_button`。常量在 gen.py 顶部，手感不适改后重新生成
