@@ -11,7 +11,8 @@ Built-in keyboard only (device_if is_built_in_keyboard):
 Translation rules:
   - layers 1-4 generated; layer 5 (media/F) intentionally skipped
     (the built-in keyboard has real media/F keys)
-  - OSM(mod) -> to.sticky_modifier toggle (one-shot, == QMK OSM)
+  - OSM(mod) -> to.sticky_modifier toggle (one-shot, == QMK OSM);
+    combos downgrade OSM to momentary modifiers
   - KC_MS_* / KC_WH_* -> to.mouse_key; KC_BTN* -> pointing_button
   - BUILTIN_OVERRIDES: intentional built-in-only divergences from keymap.toml
   - APP_OVERRIDES: frontmost-app chain overrides for synthesized events
@@ -137,8 +138,12 @@ def tap_key(token):
     return m.group(1) if m else token
 
 
-def parse(token):
-    """Return a list of `to` events, [] for block (KC_NO), or None for passthrough (KC_TRNS)."""
+def parse(token, sticky_osm=True):
+    """Return a list of `to` events, [] for block (KC_NO), or None for passthrough (KC_TRNS).
+
+    sticky_osm=False downgrades OSM to a momentary modifier (used for combos:
+    the sticky latch is too costly on accidental chord rolls).
+    """
     if token == "KC_TRNS":
         return None
     if token == "KC_NO":
@@ -147,7 +152,9 @@ def parse(token):
         return [MOUSE_KEYS[token]]
     m = re.fullmatch(r"OSM\((MOD_\w+)\)", token)
     if m:
-        return [{"sticky_modifier": {OSM[m.group(1)]: "toggle"}, "repeat": False}]
+        if sticky_osm:
+            return [{"sticky_modifier": {OSM[m.group(1)]: "toggle"}, "repeat": False}]
+        return [{"key_code": OSM[m.group(1)]}]
     mods, inner = unwrap(token)
     if inner in MOUSE_KEYS:
         return [MOUSE_KEYS[inner]]
@@ -161,7 +168,10 @@ def parse(token):
 
 def manip(frm, to, var=None, simultaneous=None, extra=None):
     if simultaneous:
-        src = {"simultaneous": [{"key_code": k} for k in simultaneous]}
+        src = {
+            "simultaneous": [{"key_code": k} for k in simultaneous],
+            "modifiers": {"optional": ["any"]},
+        }
     else:
         src = {"key_code": frm}
     m = {"type": "basic", "from": src}
@@ -262,13 +272,13 @@ def main():
         mans.append(
             manip(
                 None,
-                parse(combo["action"]),
+                parse(combo["action"], sticky_osm=False),
                 simultaneous=[KEYS[tap_key(k)] for k in keys],
             )
         )
     rules.append(
         {
-            "description": "Miryoku: combos (S+D→Esc, F+J→CapsLock, D+F/J+K→sticky ⇧)",
+            "description": "Miryoku: combos (S+D→Esc, F+J→CapsLock, D+F/J+K→⇧ held)",
             "manipulators": mans,
         }
     )

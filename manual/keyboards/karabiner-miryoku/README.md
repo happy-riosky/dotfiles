@@ -50,16 +50,20 @@
   `T/G` = `⌃↑/⌃↓`，`, .` = `⌃←/⌃→`；`H J K L` = 方向键；
   `U I O` = `⌃⌘J/K/L`；`Q` = ⌃1，`R` = ⌃;；`A ;` = MEH `M/H`；`Z` = ⌘⇧␣；
   层内 `⌘L/␣` 键 = `⇥/␣`
-- **combos**：`S+D` = Esc，`F+J` = CapsLock，`D+F` / `J+K` = sticky ⇧（单发，
-  等同 keymap.toml 的 `OSM(MOD_LSFT/RSFT)`）
+- **combos**：`S+D` = Esc，`F+J` = CapsLock，`D+F` / `J+K` = ⇧（**瞬时
+  按住式**：combo 按住即 shift、松开释放；keymap.toml 的 `OSM` 在 combo
+  语境降级，见有意差异 7）
 
 ## 翻译规则（gen.py）
 
 - `KC_NO` → 屏蔽（按下无输出）；`KC_TRNS` → passthrough（不生成规则）
-- `OSM(MOD_X)` → `to.sticky_modifier toggle`：单发生效于下一个按键后自动
-  释放，语义 = QMK one-shot；按住期间表现为普通修饰键；菜单栏有粘滞指示器。
-  注意：**鼠标点击不释放 sticky**，除非 Devices 里启用鼠标（Logitech
-  已在 devices 列表，保持启用）
+- `OSM(MOD_X)` → 层内映射为 `to.sticky_modifier toggle`：单发生效于下一
+  个按键后自动释放，语义 = QMK one-shot；按住期间表现为普通修饰键；菜单
+  栏有粘滞指示器。注意：**鼠标点击不释放 sticky**，除非 Devices 里启用
+  鼠标（Logitech 已在 devices 列表，保持启用）。**combo action 里的
+  `OSM` 降级为瞬时按住式修饰键**（有意差异 7）；combos 的
+  `from.simultaneous` 带 `modifiers.optional:[any]`（= QMK 非 mod-aware
+  combo，修饰键/sticky 激活时同按仍触发）
 - `KC_MS_*` → `to.mouse_key`（移动速度 `MOUSE_MOVE=1536`）；`KC_WH_*` →
   `to.mouse_key` 滚轮（`MOUSE_WHEEL=32`；karabiner 记法：上=负值、左=正值）；
   `KC_BTN1/2` → `to.pointing_button`。常量在 gen.py 顶部，手感不适改后重新生成
@@ -88,6 +92,9 @@
    原生 ⌃⇥/⌃⇧⇥；kitty/tmux 场景因**合成事件不二次处理**仍需补链
    `⌃⌥p/⌃⌥n`（物理 ⌃⇥ 的「kitty: ctrl+tab → ⌃⌥p/n」规则继续服务 Vial
    键盘与物理按键，两者互补）
+7. （2026-10-24）combo action 内的 `OSM`（`D+F`/`J+K` 的单发 ⇧）降级为
+   瞬时按住式：单发闩锁在 combo 误触（滚打 d+f/j+k）时污染后续键，
+   代价过高；层内 OSM 保持 sticky 单发不变（Vial 侧 combo 仍为 OSM）
 
 ## 日常操作
 
@@ -138,7 +145,8 @@ python3.14 manual/keyboards/karabiner-miryoku/gen.py
 4. **combos 延迟**：同按检测给 `s d f j k` 五键带来 ~50ms 延迟
    （profile 级 `simultaneous_threshold_milliseconds` 可调）
 5. **sticky_modifier**：单发生效于下一个**键盘**事件；鼠标点击不释放
-   （需在 Devices 启用鼠标）；多个 sticky 可叠加。生成器对 sticky 事件显式
+   （需在 Devices 启用鼠标）；**无法顺序叠加**（第二个 sticky 键会顶掉
+   第一个，官方 #3454 closed not planned）；生成器对 sticky 事件显式
    `repeat:false` 防按住抖动
 6. **mouse_key 方向**：垂直滚动上=负值；水平滚动左=**正值**（与垂直不对称，
    官方文档如此）；速度/手感调 `MOUSE_MOVE`/`MOUSE_WHEEL` 常量
