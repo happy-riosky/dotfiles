@@ -731,3 +731,24 @@
 后续：链式符号链接只解析一层（link_to），如需递归 realpath 再议；
       catch-all 覆盖内置 spotter（无内置 mime 专属 spotter 受影响）。
 ```
+
+```text
+日期：2026-11-02
+环境：darwin
+操作：zen 模式边框亮两条修复：status_bg 改为按 tmux 3.5a status.c 语义
+      取状态栏有效 bg——legacy status-bg（弃用项）非 default 时覆盖
+      status-style 的 bg，default/terminal 才落到 style 解析。根因：
+      vendored tmux-power（tinty 驱动）只设 status-bg（live 实测
+      #fdf6e3），status-style 停在默认 bg=green，旧逻辑只读 style 把
+      无缝边框染成 fg=green,bg=green 两条绿条，且 @zen-painted-bg 缓存
+      green 使 retheme 比对相等永不纠正。附带：seamless_paint 与
+      retheme 重染路径对 bg=terminal 同样跳过（terminal 作 fg 渲染为
+      终端默认前景会亮线）；头注释同步更新。
+结果：通过
+证据：tests/tmux-zen.sh 新增回归（set -g status-bg '#aabbcc' →
+      retheme force 断言染 #aabbcc 且缓存跟随；set -u 回退断言染
+      status-style #232634）；bash tests/tmux-zen.sh 与 tests/tmux.sh
+      全绿；live 只读探测 status_bg 输出 #fdf6e3（修复前为 green）；
+      bash -n、git diff --check 干净。
+后续：无（用户真机 prefix+Z 验证无缝观感即可）。
+```

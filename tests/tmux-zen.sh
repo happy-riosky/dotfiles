@@ -50,6 +50,18 @@ test_zen_lifecycle() {
   [ "$(s show -w -v -t "$win" pane-border-style)" = 'fg=#232634,bg=#232634' ] || fail 'zen: retheme repaint on theme change'
   [ "$(s show -g -v @zen-painted-bg)" = '#232634' ] || fail 'zen: retheme cache update'
 
+  # 弃用 status-bg 回归（tmux 3.5a status.c 语义）：legacy status-bg 非
+  # default 时覆盖 status-style 的 bg——vendored tmux-power 只设 status-bg
+  # （style 停留默认 bg=green），曾致无缝着色染成 green 亮出两条边框
+  s set -g status-bg '#aabbcc'
+  z retheme force || fail 'zen: retheme force (status-bg set)'
+  [ "$(s show -w -v -t "$win" pane-border-style)" = 'fg=#aabbcc,bg=#aabbcc' ] || fail 'zen: legacy status-bg wins over status-style'
+  [ "$(s show -g -v @zen-painted-bg)" = '#aabbcc' ] || fail 'zen: cache follows status-bg'
+  s set -g -u status-bg
+  z retheme force || fail 'zen: retheme force (status-bg unset)'
+  [ "$(s show -w -v -t "$win" pane-border-style)" = 'fg=#232634,bg=#232634' ] || fail 'zen: falls back to status-style bg'
+  [ "$(s show -g -v @zen-painted-bg)" = '#232634' ] || fail 'zen: cache restored from style bg'
+
   # 残留自愈：非 zen 窗口的 zen 着色签名被回收，用户异值配对不受影响
   resid=$(s new-window -d -n resid -P -F '#{window_id}')
   s set -w -t "$resid" pane-border-style 'fg=#303446,bg=#303446'

@@ -3,7 +3,7 @@
 #
 # 机制：左右各开一个空白 filler pane（tail -f /dev/null，无 shell 噪音），
 # 主 pane 钉在 @zen-width 列（resize-pane -x 精确对齐）；边框临时染成
-# status-style 的 bg（无缝，bg=default 或解析失败则保持原样）；filler 上挂
+# 状态栏有效 bg（无缝；空/default/terminal 或解析失败则保持原样）；filler 上挂
 # pane-focus-in 钩子把选择弹到下一 pane——C-l 轮转/HJKL 方向键不会停留在
 # 空白上；window-resized 钩子在窗口尺寸变化时重新居中。
 # 状态全部存目标窗口的 @zen-* 窗口选项（运行时状态，绝不入库）；关闭时按
@@ -106,16 +106,27 @@ opt_g() { t show -g -v "$1" 2>/dev/null || true; }
 
 pane_alive() { t list-panes -t "$win" -F '#{pane_id}' 2>/dev/null | grep -qx "$1"; }
 
-# 当前 status-style 的 bg（default/解析失败输出空）
+# 状态栏有效 bg（default/解析失败输出空）。tmux 3.5a status.c 语义：legacy
+# status-bg 非 default 时覆盖 status-style 的 bg，为 default 才落到 style。
+# vendored tmux-power 恰好只设弃用项 status-bg（不碰 status-style，live 实
+# 测 style 停在默认 bg=green）——只读 style 会把边框染成 green 亮出两条。
 status_bg() {
-  t show -g -v status-style 2>/dev/null | tr ',' '\n' | sed -n 's/^bg=//p' | head -n 1
+  local bg
+  bg=$(t show -g -v status-bg 2>/dev/null)
+  case $bg in
+    ''|default|terminal)
+      bg=$(t show -g -v status-style 2>/dev/null | tr ',' '\n' | sed -n 's/^bg=//p' | head -n 1)
+      ;;
+  esac
+  printf '%s' "$bg"
 }
 
-# 无缝边框：染成 status-style 的 bg（空/default 跳过，保持原样）
+# 无缝边框：染成状态栏有效 bg（空/default/terminal 跳过，保持原样——
+# terminal 作 fg 渲染为终端默认前景，会亮出可见线）
 seamless_paint() {
   local bg
   bg=$(status_bg)
-  if [ -n "$bg" ] && [ "$bg" != default ]; then
+  if [ -n "$bg" ] && [ "$bg" != default ] && [ "$bg" != terminal ]; then
     t set -w -t "$win" pane-border-style "fg=$bg,bg=$bg"
     t set -w -t "$win" pane-active-border-style "fg=$bg,bg=$bg"
   fi
@@ -434,7 +445,7 @@ zen_retheme() { # 按当前 status bg 重染 zen 窗口无缝边框 + 自愈残�
   for w in $(t list-windows -a -F '#{window_id}' 2>/dev/null); do
     if [ "$(t show -w -v -t "$w" @zen-active 2>/dev/null)" = on ]; then
       found=1
-      if [ -n "$cur" ] && [ "$cur" != default ]; then
+      if [ -n "$cur" ] && [ "$cur" != default ] && [ "$cur" != terminal ]; then
         style="fg=$cur,bg=$cur"
         if [ "$(t show -w -v -t "$w" pane-border-style 2>/dev/null)" != "$style" ]; then
           t set -w -t "$w" pane-border-style "$style" || true
