@@ -13,6 +13,7 @@ git
 git-delta
 glow
 htop
+imagemagick
 jq
 lazygit
 minikube
@@ -21,12 +22,15 @@ mpd
 mysql
 pipx
 pnpm
+poppler
 python-tk@3.13
 qpdf
 redis
+resvg
 ripgrep
 rmpc
 scrcpy
+sevenzip
 stow
 tesseract-lang
 tinted-theming/tinted/tinty
