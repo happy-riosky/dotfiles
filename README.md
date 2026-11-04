@@ -63,7 +63,7 @@ install                        # 入口：./install {full|server|termux}
 - 平台指南：[Linux](docs/linux.md) / [macOS](docs/macos.md) /
   [Termux](docs/termux.md) / [WSL](docs/wsl.md)
 - 专题：[tinty 主题总纲](docs/theming.md)、[OpenCode/ECC](docs/opencode.md)、
-  [Neovim](docs/neovim.md)；活跃待办见 [docs/todo.md](docs/todo.md)
+  [Neovim](docs/neovim.md)
 
 ## Neovim
 

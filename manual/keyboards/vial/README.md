@@ -21,7 +21,7 @@
 - 新版本取代旧版后，旧版 `.vil` 移入 `archive/`
 - 时间戳备份（`.bak.vil`，`build.py --write` 自动生成到本地 `archive/`）与实验/派生版本同样归档
 - 归档前若与 archive 内已有文件内容完全相同，直接删除即可
-- 2026-10-24 起（纳入 dotfiles 时）：`archive/`、`plans/`、`reference/`、`record.md` 不入仓库（忽略规则在仓库根 `.gitignore`）；`build.py --write` 的自动备份仍会生成到本地 `archive/`，键位变更记录改写 `docs/progress.md`
+- 2026-10-24 起（纳入 dotfiles 时）：`archive/`、`plans/`、`reference/`、`record.md` 不入仓库（忽略规则在仓库根 `.gitignore`）；`build.py --write` 的自动备份仍会生成到本地 `archive/`
 
 ## 键盘矩阵
 

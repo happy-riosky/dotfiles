@@ -6,8 +6,8 @@
 # 及 convo 纯净、空参 usage 不调 aichat、/h 帮助与 banner 热键外移；aichat
 # 失败（stub 遇 prompt 含 boom 即 exit 1）走 [error] 且 set -e 下循环存活。
 # AI 前缀
-# 着色（ESC[33m）经原始字节断言；Human prompt 着色与 ↑/C-r 历史需真 tty，
-# 手动烟测覆盖（见 docs/progress.md 操作记录）。
+# 着色（ESC[33m）经原始字节断言；Human prompt 着色与 ↑/C-r 历史需真 tty
+# 手动烟测覆盖。
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

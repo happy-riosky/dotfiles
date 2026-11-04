@@ -3,7 +3,7 @@
 个人跨平台 dotfiles 仓库，用显式 HOME 软链接管理配置。仅支持 macOS（`full`）、Debian/Ubuntu（`server`）、
 WSL Debian/Ubuntu（复用 `server`）、Termux（`termux`）——其他组合必须明确报错，绝不静默回退。
 
-待办与操作记录在 `docs/todo.md`、`docs/progress.md`（动手前先读）；专题文档索引见 `docs/README.md`。
+专题文档索引见 `docs/README.md`；`docs/archive/` 是只读历史归档，不读取、不更新。
 
 ## 布局
 

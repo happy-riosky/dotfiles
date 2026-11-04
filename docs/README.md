@@ -28,16 +28,6 @@
 | 文档 | 内容 |
 |---|---|
 | [tinty-themes.md](tinty-themes.md) | 特殊 base16 主题速查（纯黑/灰度/纯白/复古），含复现命令 |
-| [todo.md](todo.md) | 活跃待办与备忘 |
-| [progress.md](progress.md) | 操作记录（开发日志），归档规则见文内 |
-
-## 归档
-
-只读历史，不再更新：
-
-- [archive/MIGRATION_PLAN.md](archive/MIGRATION_PLAN.md)：重构迁移计划
-- [archive/progress.md](archive/progress.md)：重构收尾记录（含 A–E 待办清单）
-- [archive/operations.md](archive/operations.md)：已完成的操作记录
 
 ## 第三方
 
