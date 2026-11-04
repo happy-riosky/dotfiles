@@ -8,6 +8,9 @@
 # 后绝不渲染过期深浅样式（陈旧样式比内建更糟）。
 # bat 用内建 base16-256 主题：输出 ANSI 16 色索引，跟随 tinted-shell 重定义
 # 的终端调色板，与 aliases.sh 的 bat 别名一致，不依赖 $2 明暗探测。
+# --wrap=character：frontmatter 长行按 $w 显示宽度折行（CJK 安全，bat ≥ 0.24）
+# ——自定义 piper 预览 widget 不继承 yazi [preview] wrap，须在命令输出端自行
+# 折行（glow 同理用 -w=$w；见 plugins/piper.yazi/README.md 注）。
 set -euo pipefail
 
 w=$1
@@ -32,7 +35,7 @@ has_frontmatter() {
 if has_frontmatter; then
   awk 'NR == 1 { next } /^---/ { exit } { print }' "$f" |
     bat --language yaml --style=plain --color=always --paging=never \
-        --terminal-width="$w" --theme=base16-256
+        --terminal-width="$w" --wrap=character --theme=base16-256
   awk 'NR == 1 { next } /^---/ { p = 1; next } p' "$f" |
     CLICOLOR_FORCE=1 glow "${glow_args[@]}" -
 else

@@ -752,3 +752,49 @@
       bash -n、git diff --check 干净。
 后续：无（用户真机 prefix+Z 验证无缝观感即可）。
 ```
+
+```text
+日期：2026-11-03
+环境：darwin
+操作：yazi md 预览 frontmatter 长行右缘截断修复：根因是
+      piper.yazi M.format 文本分支的 ui.Text 未调 :wrap()——
+      [preview] wrap 只作用于内置预览器（code.lua 走核心
+      ya.preview_code），自定义插件经 ya.preview_widget 渲染的
+      widget 不继承；bat 不折行（--terminal-width 无效），glow 正文
+      恰因 -w=$w 预折才正常，「长行消失在右缘」即无 wrap 截断（bat
+      0.25 输出实际带尾换行，xxd 验证，非 newline bug）。补丁：
+      :area(job.area) 后追加 :wrap(ui.Wrap.YES)（与 fail() 错误路径
+      同款，显示宽度感知，CJK 安全）；piper README 由「逐字节取自
+      上游」改为记录该本地补丁及重 pin 时的重打说明（上游 main
+      2026-11-03 仍无此行为）。
+结果：通过
+证据：tests/yazi.lua 新增 piper M.format 断言（recording chainable：
+      area 后 wrap(ui.Wrap.YES)、tab 按 rt.preview.tab_size 展开），
+      nvim -l tests/yazi.lua 绿；install --dry-run、doctor 与全套件
+      （link/shell/packages/plugins/termux/tmux/tmux-zen/askai/tinty）
+      + git diff --check 绿。
+后续：用户真机 `y` 预览长标题（含 CJK）md 验证折行；上游若支持
+      wrap 参数后可弃补丁回归纯 pin。
+```
+
+```text
+日期：2026-11-04
+环境：darwin
+操作：上条 piper 本地 wrap 补丁弃用，改走官方零补丁路径：md-preview.sh
+      的 bat 调用加 --wrap=character（0.24+ 官方折行，按 $w 显示宽度，
+      CJK 安全，实测 40 列下每折行恰 40 cell），与 glow -w=$w 同为
+      输出端折行；piper main.lua 恢复与 pin 58c4f4e2 逐字节一致
+      （README 复原并留注：自定义预览 widget 不继承 [preview] wrap，
+      上游 piper 截至 2026-11-04 无 wrap 支持、yazi 稳定 26.9.1 与
+      nightly Unreleased 亦无相关变更）；tests/yazi.lua 撤 piper
+      用例。
+结果：通过
+证据：CLICOLOR_FORCE=1 md-preview.sh 60 下长 CJK title 折行后逐行
+      显示宽度 ≤ 60（python 剥 ANSI 后按 east_asian_width 计量）；
+      md-preview.sh 与上游 pin 字节一致（git diff 空）；nvim -l
+      tests/yazi.lua、bash -n、shellcheck、install --dry-run、
+      doctor 与全套件（link/shell/packages/plugins/termux/tmux/
+      tmux-zen/askai/tinty/vim）+ git diff --check 绿。
+后续：用户真机 `y` 重启预览验证；bat 依赖 ≥ 0.24，server/Debian apt
+      若引旧版 bat（如 0.22）需 feature 守卫或新源（见 todo.md bat 条）。
+```
