@@ -1,7 +1,7 @@
 {
   "lastChangelogVersion": "0.84.1",
   "theme": "catppuccin-latte",
-  "defaultProvider": "pytrio",
+  "defaultProvider": "deepseek",
   "defaultModel": "deepseek-v4-flash",
   "packages": [
     "npm:pi-vimmode",
