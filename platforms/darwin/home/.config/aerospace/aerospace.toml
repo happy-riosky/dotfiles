@@ -51,11 +51,12 @@ automatically-unhide-macos-hidden-apps = false
 # This config option is only available since 'config-version = 2'
 # Fallback value (if you omit the key): persistent-workspaces = []
 # Workspace letters intentionally missing (no binding, not persistent):
+# 1-9 — numeric workspaces removed; apps are assigned to letter workspaces
+#       (see on-window-detected below)
 # F — reserved for window state: alt-f = fullscreen, alt-shift-f = floating toggle
 # H, J, K, L — conflict with the alt-h/j/k/l focus bindings
 # T, I — reserved for the global hotkeys of Bob (alt-t) and Maccy (alt-i)
-persistent-workspaces = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "A", "B",
-                         "C", "D", "E", "M", "O", "Q",
+persistent-workspaces = ["A", "B", "C", "D", "E", "M", "O", "Q",
                          "R", "S", "U", "V", "W", "X", "Y", "Z"]
 
 # A callback that runs every time binding mode changes
@@ -118,10 +119,10 @@ gaps.outer.right =      0
     alt-comma = 'layout accordion horizontal vertical'
 
     # See: https://nikitabobko.github.io/AeroSpace/commands#focus
-    alt-h = 'focus --wrap-around left'
-    alt-j = 'focus --wrap-around down'
-    alt-k = 'focus --wrap-around up'
-    alt-l = 'focus --wrap-around right'
+    alt-h = 'test-not "%{window-layout}" = floating && focus --wrap-around left'
+    alt-j = 'test-not "%{window-layout}" = floating && focus --wrap-around down'
+    alt-k = 'test-not "%{window-layout}" = floating && focus --wrap-around up'
+    alt-l = 'test-not "%{window-layout}" = floating && focus --wrap-around right'
 
     # Cycle through non-empty workspaces on the focused monitor.
     alt-up = 'list-workspaces --monitor focused --empty no | workspace --stdin --wrap-around prev'
@@ -141,15 +142,6 @@ gaps.outer.right =      0
     alt-shift-equal = 'balance-sizes'
 
     # See: https://nikitabobko.github.io/AeroSpace/commands#workspace
-    alt-1 = 'workspace 1'
-    alt-2 = 'workspace 2'
-    alt-3 = 'workspace 3'
-    alt-4 = 'workspace 4'
-    alt-5 = 'workspace 5'
-    alt-6 = 'workspace 6'
-    alt-7 = 'workspace 7'
-    alt-8 = 'workspace 8'
-    alt-9 = 'workspace 9'
     alt-a = 'workspace A' # In your config, you can drop workspace bindings that you don't need
     alt-b = 'workspace B'
     alt-c = 'workspace C'
@@ -168,15 +160,6 @@ gaps.outer.right =      0
     alt-z = 'workspace Z'
 
     # See: https://nikitabobko.github.io/AeroSpace/commands#move-node-to-workspace
-    alt-shift-1 = 'move-node-to-workspace --focus-follows-window 1'
-    alt-shift-2 = 'move-node-to-workspace --focus-follows-window 2'
-    alt-shift-3 = 'move-node-to-workspace --focus-follows-window 3'
-    alt-shift-4 = 'move-node-to-workspace --focus-follows-window 4'
-    alt-shift-5 = 'move-node-to-workspace --focus-follows-window 5'
-    alt-shift-6 = 'move-node-to-workspace --focus-follows-window 6'
-    alt-shift-7 = 'move-node-to-workspace --focus-follows-window 7'
-    alt-shift-8 = 'move-node-to-workspace --focus-follows-window 8'
-    alt-shift-9 = 'move-node-to-workspace --focus-follows-window 9'
     alt-shift-a = 'move-node-to-workspace --focus-follows-window A'
     alt-shift-b = 'move-node-to-workspace --focus-follows-window B'
     alt-shift-c = 'move-node-to-workspace --focus-follows-window C'
@@ -241,13 +224,43 @@ if.app-id = 'com.apple.systempreferences'
 run = 'layout floating'
 
 [[on-window-detected]]
+if.app-id = 'com.anthropic.claudefordesktop'
+run = 'move-node-to-workspace A'
+
+[[on-window-detected]]
+if.app-id = 'com.google.Chrome'
+run = 'move-node-to-workspace C'
+
+[[on-window-detected]]
+if.app-id = 'net.kovidgoyal.kitty'
+run = 'move-node-to-workspace D'
+
+[[on-window-detected]]
+if.app-id = 'com.microsoft.edgemac'
+run = 'move-node-to-workspace E'
+
+[[on-window-detected]]
+if.app-id = 'com.netease.163music'
+run = 'move-node-to-workspace M'
+
+[[on-window-detected]]
+if.app-id = 'md.obsidian'
+run = 'move-node-to-workspace O'
+
+[[on-window-detected]]
 if.app-id = 'com.tencent.xinWeChat'
-run = 'layout floating'
+run = ['layout floating', 'move-node-to-workspace Q']
 
 [[on-window-detected]]
 if.app-id = 'com.tencent.qq'
-run = 'layout floating'
+run = ['layout floating', 'move-node-to-workspace Q']
 
 [[on-window-detected]]
 if.app-id = 'com.electron.lark'
-run = 'layout floating'
+run = ['layout floating', 'move-node-to-workspace W']
+
+[workspace-to-monitor-force-assignment]
+W = ['redmi', 'main']
+X = ['redmi', 'main']
+Y = ['redmi', 'main']
+Z = ['redmi', 'main']
