@@ -35,6 +35,8 @@ vim.api.nvim_create_autocmd('User', {
 
 require('obsidian').setup {
   workspaces = workspaces,
+  -- 默认 zettel_id 生成「时间戳-随机字母」文件名、输入只进 alias；改用 title slug 做文件名
+  note_id_func = require('obsidian.builtin').title_id,
   legacy_commands = false,
   templates = { folder = 'templates' },
   picker = { name = 'telescope.nvim' },
