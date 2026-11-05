@@ -93,6 +93,7 @@ MOUSE_KEYS = {
     "KC_WH_R": {"mouse_key": {"horizontal_wheel": -MOUSE_WHEEL}},
     "KC_BTN1": {"pointing_button": "button1"},
     "KC_BTN2": {"pointing_button": "button2"},
+    "KC_BTN3": {"pointing_button": "button3"},
 }
 
 TRIGGERS = [

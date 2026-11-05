@@ -4357,6 +4357,11 @@
                                         ]
                                     }
                                 },
+                                "to": [
+                                    {
+                                        "pointing_button": "button3"
+                                    }
+                                ],
                                 "conditions": [
                                     {
                                         "type": "variable_if",
@@ -4383,6 +4388,11 @@
                                         ]
                                     }
                                 },
+                                "to": [
+                                    {
+                                        "pointing_button": "button2"
+                                    }
+                                ],
                                 "conditions": [
                                     {
                                         "type": "variable_if",
@@ -4409,11 +4419,6 @@
                                         ]
                                     }
                                 },
-                                "to": [
-                                    {
-                                        "pointing_button": "button2"
-                                    }
-                                ],
                                 "conditions": [
                                     {
                                         "type": "variable_if",
