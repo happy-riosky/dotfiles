@@ -35,6 +35,15 @@ Checkbox 状态渲染：obsidian.nvim 的 `<cr>` / `<leader>ch` 默认循环
 渲染着色（蓝/红/橙/暗），配置见 `custom/plugins/render-markdown.lua` 的
 `checkbox.custom`。
 
+模板块：`custom_handlers.html` 通配渲染成对标签（含单字，如 `<template>`、
+`<questionnaire-template>`）——隐藏开/闭标签，块首行显示蓝色 `󰈙 <tag名>`、
+末行显示蓝色 `/<tag名>`（底色与所在块一致），并像代码块一样按行铺满 `gui01`
+底色；嵌套块用 `gui02` 深一档区分。代码围栏内容（包括 html 语言围栏）、行内标签
+与未闭合占位不处理；围栏外的裸 HTML 块（如 `<div>`、`<details>`）也会按模板块
+渲染。标签与内容之间留空行时，内部仍作为 Markdown 解析；紧贴标签则整块按 raw
+HTML 处理、内部不再解析。块内不参与 render-markdown 的视觉渲染：标题 `#`、列表
+符号、`**`、反引号、链接语法都按原样显示；块外照常渲染。
+
 ## 二、TOC 侧栏 — aerial.nvim
 
 开关：`<leader>a`（`:AerialToggle`，无 bang = 打开并聚焦）。
