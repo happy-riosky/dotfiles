@@ -58,6 +58,7 @@ KEYS = {
     "KC_TAB": "tab", "KC_SPACE": "spacebar", "KC_BSPACE": "delete_or_backspace",
     "KC_ENTER": "return_or_enter", "KC_DELETE": "delete_forward",
     "KC_ESCAPE": "escape", "KC_CAPSLOCK": "caps_lock",
+    "KC_LALT": "left_option", "KC_LGUI": "left_command",
     "KC_PGUP": "page_up", "KC_PGDOWN": "page_down",
     "KC_HOME": "home", "KC_END": "end",
     "KC_UP": "up_arrow", "KC_DOWN": "down_arrow", "KC_LEFT": "left_arrow",
