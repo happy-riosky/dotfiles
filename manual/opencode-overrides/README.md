@@ -23,8 +23,8 @@ re-cloning dotfiles on a new machine). Both forms below are equivalent.
 
 ```bash
 ocor                                                     # apply current rules
-ocor set pytrio/gpt-5.6-sol                              # global model (not small_model)
-ocor set-small pytrio/gpt-5.6-sol
+ocor set zhipuai-coding-plan/glm-5.3                              # global model (not small_model)
+ocor set-small zhipuai-coding-plan/glm-5.3
 ocor set-agent planner zhipuai-coding-plan/glm-5.3
 ocor unset-agent planner
 ocor show                                                # rules vs live target, drift marked

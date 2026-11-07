@@ -47,65 +47,25 @@
         "baseURL": "https://newapi.pytrio.asia/v1"
       },
       "models": {
-        "gpt-6-astra": {
-          "name": "gpt-6-astra",
-          "provider": {
-            "npm": "@ai-sdk/openai"
-          },
-          "options": {
-            "store": false,
-            "reasoningEffort": "high",
-            "textVerbosity": "low",
-            "reasoningSummary": "auto",
-            "include": [
-              "reasoning.encrypted_content"
-            ]
-          },
-          "variants": {
-            "medium": {
-              "reasoningEffort": "medium",
-              "reasoningSummary": "auto",
-              "include": [
-                "reasoning.encrypted_content"
-              ]
-            },
-            "high": {
-              "reasoningEffort": "high",
-              "reasoningSummary": "auto",
-              "include": [
-                "reasoning.encrypted_content"
-              ]
-            },
-            "xhigh": {
-              "reasoningEffort": "xhigh",
-              "reasoningSummary": "auto",
-              "include": [
-                "reasoning.encrypted_content"
-              ]
-            },
-            "max": {
-              "reasoningEffort": "max",
-              "reasoningSummary": "auto",
-              "include": [
-                "reasoning.encrypted_content"
-              ]
-            }
-          }
-        },
-        "deepseek-v4-flash": {
-          "name": "deepseek-v4-flash",
-          "options": {
-            "reasoningEffort": "high"
-          }
-        },
         "deepseek-v4-pro": {
           "name": "deepseek-v4-pro",
           "options": {
             "reasoningEffort": "high"
+          },
+          "variants": {
+            "medium": {
+              "reasoningEffort": "medium"
+            },
+            "high": {
+              "reasoningEffort": "high"
+            },
+            "xhigh": {
+              "reasoningEffort": "xhigh"
+            }
           }
         },
-        "gemini-3.1-pro-high": {
-          "name": "gemini-3.1-pro-high",
+        "kimi-for-coding": {
+          "name": "kimi-for-coding",
           "options": {
             "reasoningEffort": "high"
           },
@@ -121,32 +81,8 @@
             }
           }
         },
-        "grok-4.5": {
-          "name": "grok-4.5",
-          "options": {
-            "store": false,
-            "reasoningEffort": "high",
-            "textVerbosity": "low",
-            "reasoningSummary": "auto",
-            "include": [
-              "reasoning.encrypted_content"
-            ]
-          }
-        },
-        "grok-4.6": {
-          "name": "grok-4.6",
-          "options": {
-            "store": false,
-            "reasoningEffort": "high",
-            "textVerbosity": "low",
-            "reasoningSummary": "auto",
-            "include": [
-              "reasoning.encrypted_content"
-            ]
-          }
-        },
-        "glm-5.2": {
-          "name": "glm-5.2",
+        "k3.1-pro": {
+          "name": "k3.1-pro",
           "options": {
             "reasoningEffort": "high"
           },
@@ -162,42 +98,40 @@
             }
           }
         },
-        "gpt-5.6-sol": {
-          "name": "gpt-5.6-sol",
-          "provider": {
-            "npm": "@ai-sdk/openai"
-          },
+        "deepseek-flash": {
+          "name": "deepseek-flash",
           "options": {
-            "store": false,
-            "reasoningEffort": "high",
-            "textVerbosity": "low",
-            "reasoningSummary": "auto",
-            "include": [
-              "reasoning.encrypted_content"
-            ]
-          },
-          "variants": {
-            "medium": {
-              "reasoningEffort": "medium",
-              "reasoningSummary": "auto",
-              "include": [
-                "reasoning.encrypted_content"
-              ]
-            },
-            "high": {
-              "reasoningEffort": "high",
-              "reasoningSummary": "auto",
-              "include": [
-                "reasoning.encrypted_content"
-              ]
-            },
-            "xhigh": {
-              "reasoningEffort": "xhigh",
-              "reasoningSummary": "auto",
-              "include": [
-                "reasoning.encrypted_content"
-              ]
-            }
+            "reasoningEffort": "high"
+          }
+        },
+        "kimi-for-coding-highspeed": {
+          "name": "kimi-for-coding-highspeed",
+          "options": {
+            "reasoningEffort": "high"
+          }
+        },
+        "k3": {
+          "name": "k3",
+          "options": {
+            "reasoningEffort": "high"
+          }
+        },
+        "k3-256k": {
+          "name": "k3-256k",
+          "options": {
+            "reasoningEffort": "high"
+          }
+        },
+        "k3.1-pro-highspeed": {
+          "name": "k3.1-pro-highspeed",
+          "options": {
+            "reasoningEffort": "high"
+          }
+        },
+        "qwen/qwen3.8-27b": {
+          "name": "qwen/qwen3.8-27b",
+          "options": {
+            "reasoningEffort": "high"
           }
         }
       }

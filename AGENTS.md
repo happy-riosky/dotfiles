@@ -44,8 +44,8 @@ install / tests/ / docs/    # 入口 / 测试 / 文档（索引见 docs/README.m
 - **公开树无秘密/主机专属配置**：不提交 `.netrc`、`auth.json`、`*license*`、SSH host 条目、token；
   私有覆盖放 `~/.config/git/config.local`、`~/.ssh/config.d/*.conf`、`~/.zshenv.{host,local}`、
   `~/.bashrc.{host,local}`，公开配置只 include。
-- **运行时产物/本机数据绝不入库**：tinty 渲染产物、`~/.omo/` 运行时目录、`~/.local/state/mpd/`、
-  `~/Music/` 等不入库；`.gitignore` 的 `/.omo/` 必须保持锚定（未锚定会误伤 `home/.omo/`）。
+- **运行时产物/本机数据绝不入库**：tinty 渲染产物、`~/.local/state/mpd/`、
+  `~/Music/` 等不入库。
 - **共享 shell 代码无主机专属路径/代理/启动时 tmux attach**（`tests/shell.sh` 判失败）。
 - **非交互 shell 不输出**；可选工具 `command -v` 守卫；缺工具不破坏启动。
 
