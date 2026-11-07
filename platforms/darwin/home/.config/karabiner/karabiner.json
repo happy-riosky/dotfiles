@@ -7,6 +7,30 @@
             "complex_modifications": {
                 "rules": [
                     {
+                        "description": "Meh+N clears opencode notifications",
+                        "manipulators": [
+                            {
+                                "type": "basic",
+                                "from": {
+                                    "key_code": "n",
+                                    "modifiers": {
+                                        "mandatory": [
+                                            "control",
+                                            "option",
+                                            "shift"
+                                        ]
+                                    }
+                                },
+                                "to": [
+                                    {
+                                        "shell_command": "\"$HOME/.local/bin/notify-clear\""
+                                    }
+                                ],
+                                "conditions": []
+                            }
+                        ]
+                    },
+                    {
                         "description": "Miryoku L1: numbers/symbols — hold left_command",
                         "manipulators": [
                             {

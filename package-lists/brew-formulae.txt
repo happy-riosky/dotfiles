@@ -32,6 +32,7 @@ rmpc
 scrcpy
 sevenzip
 stow
+terminal-notifier
 tesseract-lang
 tinted-theming/tinted/tinty
 tldr

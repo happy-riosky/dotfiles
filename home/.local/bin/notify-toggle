@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# notify-toggle — mute/unmute opencode plugin notifications (marker + notify-clear).
+set -euo pipefail
+
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/opencode"
+marker="$state_dir/notify-muted"
+mkdir -p "$state_dir"
+PATH="/opt/homebrew/bin:/usr/local/bin:${PATH}"
+
+if [ -e "$marker" ]; then
+  rm -f "$marker"
+  state="unmuted"
+else
+  touch "$marker"
+  state="muted"
+fi
+
+"$(dirname "$0")/notify-clear" >/dev/null 2>&1 || true
+
+if command -v terminal-notifier >/dev/null 2>&1; then
+  terminal-notifier -group opencode-toggle -title opencode -message "notifications ${state}" || true
+fi
