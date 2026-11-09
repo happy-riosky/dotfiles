@@ -7,8 +7,6 @@ i3 风格的 macOS 平铺窗口管理器。配置维护在
 [Guide](https://nikitabobko.github.io/AeroSpace/guide) 与
 [Commands](https://nikitabobko.github.io/AeroSpace/commands)。
 
-注意 `start-at-login = false`：重启后需手动启动 AeroSpace。
-
 ## 一、基础使用
 
 ### 焦点与窗口
