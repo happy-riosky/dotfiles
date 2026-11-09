@@ -27,17 +27,18 @@ export const NotifyPlugin = async ({ $, client }) => {
   }
   return {
     event: async ({ event }) => {
+      const sessionID = event.properties.sessionID
       if (event.type === "session.idle") {
-        const session = await getSession(event.properties.sessionID)
+        const session = await getSession(sessionID)
         if (session?.parentID) return
-        await send("opencode-finished", "Round finished", session?.title)
+        await send(`opencode-${sessionID}`, "Round finished", session?.title)
       } else if (event.type === "permission.asked") {
-        const session = await getSession(event.properties.sessionID)
+        const session = await getSession(sessionID)
         const p = event.properties
         const hints = { external_directory: "Access outside workspace" }
         const hint = hints[p.permission] ?? p.permission ?? "Authorization needed"
         const detail = p.patterns?.length ? `: ${p.patterns.join(", ")}` : ""
-        await send("opencode-permission", `${hint}${detail}`, session?.title)
+        await send(`opencode-${sessionID}`, `${hint}${detail}`, session?.title)
       } else if (event.type === "message.part.updated") {
         const part = event.properties.part
         if (
@@ -47,8 +48,8 @@ export const NotifyPlugin = async ({ $, client }) => {
         ) {
           if (!seenQuestions.has(part.callID)) {
             seenQuestions.add(part.callID)
-            const session = await getSession(event.properties.sessionID)
-            await send("opencode-question", "Question needs your answer", session?.title)
+            const session = await getSession(sessionID)
+            await send(`opencode-${sessionID}`, "Question needs your answer", session?.title)
           }
         }
       }
