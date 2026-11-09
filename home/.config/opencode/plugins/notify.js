@@ -1,9 +1,5 @@
-import { existsSync } from "node:fs"
-
 export const NotifyPlugin = async ({ $, client }) => {
   if (process.platform !== "darwin") return {}
-  const muted = () =>
-    existsSync(`${process.env.XDG_STATE_HOME ?? `${process.env.HOME}/.local/state`}/opencode/notify-muted`)
   const bundle = {
     kitty: "net.kodelabs.kitty",
     WezTerm: "com.github.wez.wezterm",
@@ -22,7 +18,6 @@ export const NotifyPlugin = async ({ $, client }) => {
     }
   }
   const send = async (group, message, sessionTitle) => {
-    if (muted()) return
     const titleArgs = sessionTitle ? ["-title", sessionTitle, "-subtitle", "opencode"] : ["-title", "opencode"]
     try {
       await $`terminal-notifier -group ${group} ${titleArgs} -message ${message} ${activate}`

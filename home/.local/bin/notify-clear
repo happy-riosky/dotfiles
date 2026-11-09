@@ -1,13 +1,7 @@
 #!/usr/bin/env bash
 # notify-clear — withdraw the opencode plugin's notifications (terminal-notifier).
-# Works under karabiner's minimal PATH too.
 set -euo pipefail
 
 PATH="/opt/homebrew/bin:/usr/local/bin:${PATH}"
 command -v terminal-notifier >/dev/null 2>&1 || exit 0
-rc=0
-terminal-notifier -remove opencode-finished || rc=$?
-terminal-notifier -remove opencode-permission || rc=$?
-terminal-notifier -remove opencode-question || rc=$?
-terminal-notifier -remove opencode-toggle || rc=$?
-exit "$rc"
+terminal-notifier -remove ALL
