@@ -71,6 +71,10 @@ gd
 
 - GitHub repo 内：`--config` 叠加 repo-context overlay，隐藏 repo 列
   （`smartFilteringAtLaunch` 已把每个 section 收敛到当前 repo）。
+- `GH_REPO` 已设（如 prefix+C-k 面板注入）：视为**显式 repo 上下文**——
+  smart filtering 原生收敛所有 section 到该仓库（gh-dash 的 `GH_REPO`
+  优先于 cwd remote 检测，无需本地 clone），强制 repo-context overlay；
+  cwd repo 检测与 repo 本地 `.gh-dash.y[a]ml` 透传让位。
 - 每次启动前刷新 `scripts/tinty/generate` 产物 `~/.config/gh-dash/tinty.yml`，
   经 `_tinty_scheme` 标记校验后以 `--config` 叠加（详见下「主题跟随」）。
 - 显式 `--config`/`-c`、`GH_DASH_CONFIG`、repo 本地 `.gh-dash.y[a]ml` 一律
@@ -81,6 +85,24 @@ gd
 - `?` 帮助；`q` 返回/退出；`pgup`/`pgdown` 翻页
 - issue 上按 `m`：弹出 sub-issues 详情面板
 - 其余默认键见 gh-dash 文档；自定义键只在 config.yml 声明
+
+## tmux 命令面板（prefix+C-k）
+
+`prefix+C-k` 打开二级命令面板（受管 `~/.tmux/scripts/palette.sh`）：
+
+1. 第一级选择命令（现阶段仅 `gh-dash`）；
+2. 第二级从常用仓库清单选择，清单为受管的
+   `home/.config/gh-dash/favorite-repos.txt`（链到
+   `~/.config/gh-dash/favorite-repos.txt`）：每行一个 `owner/repo`，
+   支持整行/行内 `#` 注释与空行（启动时过滤）；
+3. 选定后以 `GH_REPO=owner/repo` 注入嵌套会话启动 `gd`，打开与
+   `prefix+C-d` 相同的面板，且所有 PR/issue section 收敛到该仓库
+   （repo 列隐藏；面板内 `t` 可按 section 切回全局）。
+
+任一级 ESC/C-c、清单缺失或为空均静默退出。弹窗 85% 与 C-d 一致
+（popup 无法中途改尺寸，两级 fzf 选择共用此尺寸）。tinty 主题与
+OSC 11 接线经 `gd` 自动继承。未来扩展命令：palette.sh 第一级列表加
+一行 + case 加一分支。
 
 ## sub-issues 面板（m）
 

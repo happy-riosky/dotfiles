@@ -19,6 +19,12 @@
 # luma verdict matches the scheme variant) and reset via OSC 111 afterwards.
 # Only sent under tmux -- a bare kitty/Ghostty would truly recolor the
 # window background.
+#
+# GH_REPO set (e.g. by the tmux palette, ~/.tmux/scripts/palette.sh) is an
+# explicit repo context: dash scopes smart filtering to it natively (GH_REPO
+# takes precedence over cwd remote detection), so the repo-context overlay is
+# forced on while cwd repo detection and repo-local .gh-dash.y[a]ml
+# passthrough stand down.
 set -euo pipefail
 
 dir="${XDG_CONFIG_HOME:-$HOME/.config}/gh-dash"
@@ -38,6 +44,10 @@ root=""
 if command -v git >/dev/null 2>&1; then
   root=$(git rev-parse --show-toplevel 2>/dev/null || true)
 fi
+
+# Explicit GH_REPO context: cwd repo detection stands down (also skips the
+# repo-local .gh-dash.y[a]ml passthrough below).
+[ -z "${GH_REPO:-}" ] || root=""
 
 # A repo-local .gh-dash.y[a]ml takes native precedence over the overlay.
 if [ -n "$root" ] && { [ -f "$root/.gh-dash.yml" ] || [ -f "$root/.gh-dash.yaml" ]; }; then
@@ -102,7 +112,7 @@ launch() {
   exec gh dash "$@"
 }
 
-if in_github_repo; then
+if in_github_repo || [ -n "${GH_REPO:-}" ]; then
   if [ -n "$context_overlay" ]; then
     launch --config "$context_overlay" "$@"
   fi

@@ -81,6 +81,21 @@ test_prefix_dot_renumber_binding() {
     fail 'prefix+. occupied branch must park at :999 then insert with -b'
 }
 
+# prefix+C-k 二级命令面板契约：经受管 palette.sh 启动，GH_REPO 注入嵌套
+# 会话（gd 显式 repo 上下文），收尾必须 destroy-unattached（防 prefix+d
+# 泄漏游离会话）。
+test_palette_binding() {
+  local conf="$ROOT/home/.tmux.conf" script="$ROOT/home/.tmux/scripts/palette.sh"
+  grep -q '^bind C-k display-popup' "$conf" || \
+    fail 'prefix+C-k palette binding missing'
+  grep -qF "~/.tmux/scripts/palette.sh" "$conf" || \
+    fail 'prefix+C-k must launch the managed palette script'
+  grep -qF 'new-session -e "GH_REPO=$repo" gd' "$script" || \
+    fail 'palette.sh must inject GH_REPO into the nested session'
+  grep -qF 'set destroy-unattached on' "$script" || \
+    fail 'palette.sh must end in a destroy-unattached nested session'
+}
+
 # prefix+S-Left/S-Right 契约：swap 必须 -d（焦点随窗口走，否则留在原槽
 # 位）；首/末窗口守卫防 swap -1/+1 环绕；#{window_index} 必须 ## 双写——
 # run 绑定参数触发时做格式展开，单写会被外层吞成当前窗口常量。
@@ -113,6 +128,7 @@ test_no_percent_before_hash_expansion
 test_server_path_fix_precedes_tpm
 test_update_environment_keeps_term_vars
 test_prefix_o_fallback_chain
+test_palette_binding
 test_prefix_dot_renumber_binding
 test_relative_shift_bindings
 test_no_comma_style_inside_conditional
