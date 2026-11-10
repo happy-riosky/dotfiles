@@ -89,20 +89,34 @@ gd
 ## tmux 命令面板（prefix+C-k）
 
 `prefix+C-k` 打开二级命令面板（受管 `~/.tmux/scripts/palette.sh`）：
+第一级选命令（`gh-dash` / `lazygit`），第二级选仓库，选定后在嵌套
+会话中启动对应面板。
 
-1. 第一级选择命令（现阶段仅 `gh-dash`）；
-2. 第二级从常用仓库清单选择，清单为受管的
+**gh-dash**：
+
+1. 第二级从常用仓库清单选择，清单为受管的
    `home/.config/gh-dash/favorite-repos.txt`（链到
    `~/.config/gh-dash/favorite-repos.txt`）：每行一个 `owner/repo`，
    支持整行/行内 `#` 注释与空行（启动时过滤）；
-3. 选定后以 `GH_REPO=owner/repo` 注入嵌套会话启动 `gd`，打开与
+2. 以 `GH_REPO=owner/repo` 注入嵌套会话启动 `gd`，打开与
    `prefix+C-d` 相同的面板，且所有 PR/issue section 收敛到该仓库
-   （repo 列隐藏；面板内 `t` 可按 section 切回全局）。
+   （repo 列隐藏；面板内 `t` 可按 section 切回全局）。tinty 主题与
+   OSC 11 接线经 `gd` 自动继承。
 
-任一级 ESC/C-c、清单缺失或为空均静默退出。弹窗 85% 与 C-d 一致
-（popup 无法中途改尺寸，两级 fzf 选择共用此尺寸）。tinty 主题与
-OSC 11 接线经 `gd` 自动继承。未来扩展命令：palette.sh 第一级列表加
-一行 + case 加一分支。
+**lazygit**：
+
+1. 第二级读 lazygit `state.yml` 的 `recentrepos`（最近仓库，自动
+   维护——上游无收藏仓库功能，jesseduffield/lazygit#3813、#4017 仍
+   open）。状态文件随 `CONFIG_DIR` 重定向（`darwin.sh`）落
+   `~/.config/lazygit/state.yml`，不可读时 macOS 兜底遗留的
+   `~/Library/Application Support/lazygit/state.yml`；列表小写去重
+   （大小写不敏感文件系统下同一路径）并滤掉已消失路径；
+2. 以 `-c` 指定选定路径启动 lazygit 嵌套会话，`LG_CONFIG_FILE` 组装
+   与 `prefix+C-l` 完全一致（base + `tinty.yml` 若存在）。
+
+任一级 ESC/C-c、来源缺失或为空均静默退出。弹窗 85% 与 C-d 一致
+（popup 无法中途改尺寸，两级 fzf 选择共用此尺寸）。未来扩展命令：
+palette.sh 第一级列表加一行 + case 加一分支。
 
 ## sub-issues 面板（m）
 

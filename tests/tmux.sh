@@ -92,6 +92,8 @@ test_palette_binding() {
     fail 'prefix+C-k must launch the managed palette script'
   grep -qF 'new-session -e "GH_REPO=$repo" gd' "$script" || \
     fail 'palette.sh must inject GH_REPO into the nested session'
+  grep -qF 'new-session -c "$repo" -e "LG_CONFIG_FILE=$cfg" lazygit' "$script" || \
+    fail 'palette.sh lazygit branch must launch lazygit at the selected repo with LG_CONFIG_FILE'
   grep -qF 'set destroy-unattached on' "$script" || \
     fail 'palette.sh must end in a destroy-unattached nested session'
 }
