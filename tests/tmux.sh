@@ -110,6 +110,24 @@ test_palette_binding() {
     fail 'palette.sh --direct must exec nvim at the selected project'
 }
 
+# 3.8 浮窗层契约：六个内容型绑定逐键有 new-pane 门控 + <3.8
+# display-popup fallback；C-l 组装 LG_CONFIG_FILE；C-p（ipython）已移除。
+test_floating_pane_bindings() {
+  local conf="$ROOT/home/.tmux.conf" key marker
+  for spec in 'C-l lazygit' 'C-y yazi' 'C-g askai' 'C-t zsh' 'C-d gd' \
+    'C-f config-popup.ron'; do
+    key=${spec%% *}; marker=${spec#* }
+    grep -q "^bind $key display-popup" "$conf" || \
+      fail "prefix+$key legacy display-popup binding missing (<3.8 fallback)"
+    grep -qE "bind $key new-pane .*$marker" "$conf" || \
+      fail "prefix+$key 3.8+ floating pane binding missing"
+  done
+  grep -qE 'bind C-l new-pane .*LG_CONFIG_FILE' "$conf" || \
+    fail 'prefix+C-l floating pane must assemble LG_CONFIG_FILE'
+  ! grep -q 'bind C-p' "$conf" || \
+    fail 'prefix+C-p ipython binding should be removed'
+}
+
 # palette neovim 提取契约：project.nvim 的 write_history 写单行紧凑 JSON
 # （vim.json.encode 无 indent），import/export 路径写多行 pretty——两种
 # 布局都必须提出全部条目（按行 sed 在紧凑格式贪婪只命中末条）。端到端驱动真实 palette.sh：假 fzf（tail -1 自动选
@@ -194,6 +212,7 @@ test_server_path_fix_precedes_tpm
 test_update_environment_keeps_term_vars
 test_prefix_o_fallback_chain
 test_palette_binding
+test_floating_pane_bindings
 test_palette_neovim_extraction
 test_prefix_dot_renumber_binding
 test_relative_shift_bindings

@@ -90,7 +90,8 @@ gd
 
 `prefix+C-k` 打开二级命令面板（受管 `~/.tmux/scripts/palette.sh`）：
 第一级选命令（`gh-dash` / `lazygit` / `neovim`），第二级选仓库/项目，
-选定后在嵌套会话中启动对应面板。
+选定后直接启动对应面板（tmux >= 3.8 浮窗 `--direct` exec；<3.8 经嵌套
+会话 popup）。
 
 **gh-dash**：
 
@@ -98,7 +99,7 @@ gd
    `home/.config/gh-dash/favorite-repos.txt`（链到
    `~/.config/gh-dash/favorite-repos.txt`）：每行一个 `owner/repo`，
    支持整行/行内 `#` 注释与空行（启动时过滤）；
-2. 以 `GH_REPO=owner/repo` 注入嵌套会话启动 `gd`，打开与
+2. 以 `GH_REPO=owner/repo` 注入启动 `gd`，打开与
    `prefix+C-d` 相同的面板，且所有 PR/issue section 收敛到该仓库
    （repo 列隐藏；面板内 `t` 可按 section 切回全局）。tinty 主题与
    OSC 11 接线经 `gd` 自动继承。
@@ -125,8 +126,8 @@ gd
    buffer，打开即项目文件浏览器。无 q 快退注入（sisyphus 的 q 映射
    是笔记场景特化）；主题自动跟随终端，无需环境注入。
 
-任一级 ESC/C-c、来源缺失或为空均静默退出。弹窗 85% 与 C-d 一致
-（popup 无法中途改尺寸，两级 fzf 选择共用此尺寸）。未来扩展命令：
+任一级 ESC/C-c、来源缺失或为空均静默退出。面板 85% 与 C-d 一致
+（<3.8 popup 无法中途改尺寸，两级 fzf 选择共用此尺寸）。未来扩展命令：
 palette.sh 第一级列表加一行 + case 加一分支。
 
 ## sub-issues 面板（m）
