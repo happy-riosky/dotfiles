@@ -46,6 +46,10 @@
       "rev": "84a4987ff36798c2fc1169cbaff67960aed9776f",
       "src": "https://github.com/NMAC427/guess-indent.nvim"
     },
+    "jless.nvim": {
+      "rev": "35514d13741bdff302e27aaee57f7b3ec1aabd04",
+      "src": "https://github.com/wusche1/jless.nvim"
+    },
     "mason-lspconfig.nvim": {
       "rev": "b5576cd62899a1a478d0e67ef3d378ee55dba82d",
       "src": "https://github.com/mason-org/mason-lspconfig.nvim"

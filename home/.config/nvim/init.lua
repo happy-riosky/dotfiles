@@ -322,6 +322,12 @@ do
         vim.cmd 'TSUpdate'
         return
       end
+
+      -- jless.nvim ships a patched jless; build it with cargo (build.sh)
+      if name == 'jless.nvim' then
+        if vim.fn.executable 'cargo' == 1 then run_build(name, { './build.sh' }, ev.data.path) end
+        return
+      end
     end,
   })
 end
