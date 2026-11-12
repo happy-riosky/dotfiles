@@ -185,6 +185,19 @@ assert(
 	"absolute link target shown as realpath"
 )
 
+-- symlink realpath rows: label row plus ""-labeled continuation rows when the
+-- target exceeds the 46-cell value column (ui.Table cells cannot wrap)
+
+local function realpath_rows()
+	local out = {}
+	for _, row in ipairs(SPOTTED.rows) do
+		if row[1] == "  Realpath:" or row[1] == "" then
+			out[#out + 1] = row
+		end
+	end
+	return out
+end
+
 -- symlink realpath: relative target resolves against the symlink's directory
 fi:spot({
 	file = {
@@ -195,8 +208,10 @@ fi:spot({
 	mime = "application/json",
 })
 assert(
-	spot_value("  Realpath:") == "/Users/riosky/dotfiles/home/.config/yazi/yazi.toml",
-	"relative target joined with parent dir and normalized"
+	table.concat(vim.tbl_map(function(r)
+		return r[2]
+	end, realpath_rows())) == "/Users/riosky/dotfiles/home/.config/yazi/yazi.toml",
+	"relative target joined with parent dir and normalized (wrapped rows reassemble)"
 )
 
 -- broken symlink marks the realpath row
@@ -211,6 +226,77 @@ fi:spot({
 assert(
 	spot_value("  Realpath:") == "/gone/target (broken)",
 	"orphan symlink appends (broken) marker"
+)
+
+-- long symlink realpaths wrap into continuation rows (value column = 44 cells:
+-- 60 table width - 2 border padding - 14 label column; ui.Table cannot wrap)
+
+fi:spot({
+	file = {
+		url = "/Users/riosky/lnk",
+		link_to = "/very-long-path/segment-two/segment-three/final-part",
+		cha = { is_link = true },
+	},
+	mime = "text/plain",
+})
+local wrapped = realpath_rows()
+assert(#wrapped == 2, "long realpath splits into label + continuation rows")
+assert(
+	wrapped[1][1] == "  Realpath:" and wrapped[1][2] == "/very-long-path/segment-two",
+	"first row keeps the label; break leaves a tail of at least half the column"
+)
+assert(
+	wrapped[2][1] == "" and wrapped[2][2] == "/segment-three/final-part",
+	"continuation starts with / and keeps directory context"
+)
+
+-- regression: trailing "/" must not be clipped at the right edge (the value
+-- column is 44 cells, not 46) and the tail keeps its "skills/" context
+fi:spot({
+	file = {
+		url = "/Users/riosky/lnk-skills",
+		link_to = "/Users/riosky/.agents/skills/ask-matt/SKILL.md",
+		cha = { is_link = true },
+	},
+	mime = "text/plain",
+})
+wrapped = realpath_rows()
+assert(#wrapped == 2, "skills path wraps into two rows")
+assert(
+	wrapped[1][2] == "/Users/riosky/.agents",
+	"no dangling (or clipped) skills/ at the right edge"
+)
+assert(wrapped[2][2] == "/skills/ask-matt/SKILL.md", "continuation keeps the skills/ directory context")
+
+-- wide chars count as 2 cells: 1 ascii slash + 30 CJK chars = 61 cells -> 43 + 18
+fi:spot({
+	file = {
+		url = "/Users/riosky/lnk-cjk",
+		link_to = "/" .. string.rep("宽", 30),
+		cha = { is_link = true },
+	},
+	mime = "text/plain",
+})
+wrapped = realpath_rows()
+assert(#wrapped == 2, "CJK realpath wraps by display width")
+assert(
+	wrapped[1][2] == "/" .. string.rep("宽", 21) and wrapped[2][2] == string.rep("宽", 9),
+	"wide codepoints split at character boundaries, not bytes or naive char counts"
+)
+
+-- broken marker rides the last chunk of a wrapped orphan
+fi:spot({
+	file = {
+		url = "/Users/riosky/broken-long",
+		link_to = "/very-long-path/segment-two/segment-three/final-part",
+		cha = { is_link = true, is_orphan = true },
+	},
+	mime = "text/plain",
+})
+wrapped = realpath_rows()
+assert(
+	#wrapped == 2 and wrapped[2][2] == "/segment-three/final-part (broken)",
+	"broken marker appended before wrapping lands on the last chunk"
 )
 
 -- non-text mime: no Counts section, wc never invoked, no Size for dirs
