@@ -5,6 +5,11 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 
+# 3.8+ JSON 布局串编码 "a"（活动 pane）与 "l"（上一活动 pane），焦点历史
+# 不同即字串不等；还原契约是几何与 pane 顺序（顺序另有断言），比对前剥
+# 除焦点标记。旧逗号格式无此文本，剥除为空操作，跨版本可移植。
+norm_layout() { printf '%s' "$1" | sed -e 's/"a":true,//g' -e 's/"l":[01],//g'; }
+
 # zen.sh 契约测试（自 tests/tmux.sh 拆出）：隔离 server（-L zentest-$$，
 # 不碰真实会话）驱动 on/off/retheme 全周期——居中几何、无缝着色与全局隔
 # 离、主题热切换重染、残留自愈、rebalance、多 pane 整组居中（park/fold
@@ -52,7 +57,7 @@ test_zen_lifecycle() {
 
   # 弃用 status-bg 回归（tmux 3.5a status.c 语义）：legacy status-bg 非
   # default 时覆盖 status-style 的 bg——vendored tmux-power 只设 status-bg
-  # （style 停留默认 bg=green），曾致无缝着色染成 green 亮出两条边框
+  # （style 停留默认 bg=green），无缝着色会染成 green 亮出两条边框
   s set -g status-bg '#aabbcc'
   z retheme force || fail 'zen: retheme force (status-bg set)'
   [ "$(s show -w -v -t "$win" pane-border-style)" = 'fg=#aabbcc,bg=#aabbcc' ] || fail 'zen: legacy status-bg wins over status-style'
@@ -147,8 +152,8 @@ test_zen_lifecycle() {
   s resize-window -t "$win" -x 200
   sleep 0.8
   z off "$main" || fail 'zen: multi off'
-  post_layout=$(s display-message -pt "$main" '#{window_layout}')
-  [ "$post_layout" = "$pre_layout" ] || fail 'zen: multi layout restored'
+  post_layout=$(norm_layout "$(s display-message -pt "$main" '#{window_layout}')")
+  [ "$post_layout" = "$(norm_layout "$pre_layout")" ] || fail 'zen: multi layout restored'
   post_order=$(s list-panes -t "$win" -F '#{pane_id}' | tr '\n' ' ')
   [ "$post_order" = "$pre_order" ] || fail "zen: multi pane order restored (pre=[$pre_order] post=[$post_order])"
   v=$(s show -p -v -t "$main" remain-on-exit 2>/dev/null || true)
@@ -163,7 +168,7 @@ test_zen_lifecycle() {
   s set -w -t "$win" @zen-park "$recov"
   z off "$main" || fail 'zen: recovery off'
   [ "$(s list-panes -t "$win" -F '#{pane_id}' | grep -c .)" = 2 ] || fail 'zen: park recovery rejoined pane'
-  [ "$(s display-message -pt "$main" '#{window_layout}')" = "$pre_layout" ] || fail 'zen: park recovery layout'
+  [ "$(norm_layout "$(s display-message -pt "$main" '#{window_layout}')")" = "$(norm_layout "$pre_layout")" ] || fail 'zen: park recovery layout'
   [ "$(s list-windows -F '#{window_id}' | grep -c .)" = "$nwin_pre" ] || fail 'zen: park recovery window cleaned'
 
   # 主 pane 进程退出 → pane-died 自动拆除（Can't find pane 根因修复）：

@@ -89,8 +89,8 @@ gd
 ## tmux 命令面板（prefix+C-k）
 
 `prefix+C-k` 打开二级命令面板（受管 `~/.tmux/scripts/palette.sh`）：
-第一级选命令（`gh-dash` / `lazygit`），第二级选仓库，选定后在嵌套
-会话中启动对应面板。
+第一级选命令（`gh-dash` / `lazygit` / `neovim`），第二级选仓库/项目，
+选定后在嵌套会话中启动对应面板。
 
 **gh-dash**：
 
@@ -113,6 +113,17 @@ gd
    （大小写不敏感文件系统下同一路径）并滤掉已消失路径；
 2. 以 `-c` 指定选定路径启动 lazygit 嵌套会话，`LG_CONFIG_FILE` 组装
    与 `prefix+C-l` 完全一致（base + `tinty.yml` 若存在）。
+
+**neovim**：
+
+1. 第二级读 project.nvim 的历史
+   `~/.local/share/nvim/project_nvim/project_history.json`（即
+   `<leader>sp` Telescope projects 的数据源，见
+   `home/.config/nvim/lua/custom/plugins/project.lua`），同样滤掉已
+   消失路径；
+2. 以 `-c` 指定选定项目根启动 `nvim .` 嵌套会话——oil 默认接管目录
+   buffer，打开即项目文件浏览器。无 q 快退注入（sisyphus 的 q 映射
+   是笔记场景特化）；主题自动跟随终端，无需环境注入。
 
 任一级 ESC/C-c、来源缺失或为空均静默退出。弹窗 85% 与 C-d 一致
 （popup 无法中途改尺寸，两级 fzf 选择共用此尺寸）。未来扩展命令：

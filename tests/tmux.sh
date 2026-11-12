@@ -83,19 +83,82 @@ test_prefix_dot_renumber_binding() {
 
 # prefix+C-k 二级命令面板契约：经受管 palette.sh 启动，GH_REPO 注入嵌套
 # 会话（gd 显式 repo 上下文），收尾必须 destroy-unattached（防 prefix+d
-# 泄漏游离会话）。
+# 泄漏游离会话）。tmux >= 3.8 双绑定：modal floating pane（new-pane -O）
+# 传 --direct 直接 exec 应用（无嵌套会话）；display-popup 绑定保留为
+# <3.8 平台 fallback。
 test_palette_binding() {
   local conf="$ROOT/home/.tmux.conf" script="$ROOT/home/.tmux/scripts/palette.sh"
   grep -q '^bind C-k display-popup' "$conf" || \
-    fail 'prefix+C-k palette binding missing'
+    fail 'prefix+C-k legacy display-popup binding missing (<3.8 fallback)'
+  grep -qE 'bind C-k new-pane .*palette\.sh --direct' "$conf" || \
+    fail 'prefix+C-k 3.8+ floating pane binding missing'
   grep -qF "~/.tmux/scripts/palette.sh" "$conf" || \
     fail 'prefix+C-k must launch the managed palette script'
   grep -qF 'new-session -e "GH_REPO=$repo" gd' "$script" || \
     fail 'palette.sh must inject GH_REPO into the nested session'
   grep -qF 'new-session -c "$repo" -e "LG_CONFIG_FILE=$cfg" lazygit' "$script" || \
     fail 'palette.sh lazygit branch must launch lazygit at the selected repo with LG_CONFIG_FILE'
+  grep -qF 'new-session -c "$proj" nvim .' "$script" || \
+    fail 'palette.sh neovim branch must launch nvim at the selected project'
   grep -qF 'set destroy-unattached on' "$script" || \
     fail 'palette.sh must end in a destroy-unattached nested session'
+  grep -qF 'exec env GH_REPO="$repo" gd' "$script" || \
+    fail 'palette.sh --direct must exec gd with GH_REPO in the environment'
+  grep -qF 'exec env LG_CONFIG_FILE="$cfg" lazygit' "$script" || \
+    fail 'palette.sh --direct must exec lazygit with LG_CONFIG_FILE'
+  grep -qF 'exec nvim .' "$script" || \
+    fail 'palette.sh --direct must exec nvim at the selected project'
+}
+
+# palette neovim 提取契约：project.nvim 的 write_history 写单行紧凑 JSON
+# （vim.json.encode 无 indent），import/export 路径写多行 pretty——两种
+# 布局都必须提出全部条目（按行 sed 在紧凑格式贪婪只命中末条）。端到端驱动真实 palette.sh：假 fzf（tail -1 自动选
+# 末项 = neovim / 末项目）+ 假 tmux 捕获参数；--direct 模式另以假 nvim
+# 桩断言 exec 落位（cwd = 选定项目根）。
+test_palette_neovim_extraction() {
+  local tmp fmt hist
+  tmp="$(mktemp -d)"
+  hist=".local/share/nvim/project_nvim/project_history.json"
+  mkdir -p "$tmp/home/.local/share/nvim/project_nvim" "$tmp/bin"
+  printf '#!/usr/bin/env bash\nin="$(cat)"; printf "%%s\\n" "$in" >> "%s/fzf.stdin"; printf "%%s\\n" "$in" | tail -1\n' "$tmp" > "$tmp/bin/fzf"
+  printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" > "%s/tmux.args"\n' "$tmp" > "$tmp/bin/tmux"
+  printf '#!/usr/bin/env bash\npwd > "%s/nvim.cwd"; printf "%%s\\n" "$@" > "%s/nvim.args"\n' "$tmp" "$tmp" > "$tmp/bin/nvim"
+  chmod +x "$tmp/bin/fzf" "$tmp/bin/tmux" "$tmp/bin/nvim"
+  printf '[{"name":"a","path":"%s"},{"name":"b","path":"%s"}]' "$ROOT" "$ROOT/home" \
+    > "$tmp/home/$hist"
+  printf '[\n {\n  "path": "%s",\n  "name": "a"\n },\n {\n  "path": "%s",\n  "name": "b"\n }\n]' \
+    "$ROOT" "$ROOT/home" > "$tmp/pretty.json"
+  for fmt in compact pretty; do
+    [ "$fmt" = pretty ] && cp "$tmp/pretty.json" "$tmp/home/$hist"
+    rm -f "$tmp/tmux.args" "$tmp/fzf.stdin"
+    if ! HOME="$tmp/home" PATH="$tmp/bin:$PATH" \
+      bash "$ROOT/home/.tmux/scripts/palette.sh"; then
+      fail "palette.sh neovim branch exited nonzero on $fmt fixture"
+    fi
+    [ -f "$tmp/tmux.args" ] || \
+      fail "palette.sh neovim branch never launched tmux on $fmt fixture"
+    grep -qxF "$ROOT" "$tmp/fzf.stdin" || \
+      fail "palette.sh neovim extraction incomplete on $fmt fixture (first project missing)"
+    grep -qxF "$ROOT/home" "$tmp/fzf.stdin" || \
+      fail "palette.sh neovim extraction incomplete on $fmt fixture (second project missing)"
+    grep -qF -- "-c" "$tmp/tmux.args" || \
+      fail "palette.sh neovim branch missing -c on $fmt fixture"
+    grep -qF "$ROOT/home" "$tmp/tmux.args" || \
+      fail "palette.sh neovim branch launched the wrong project on $fmt fixture"
+    # --direct：不经 tmux，exec nvim 于选定项目根（tail -1 = 第二项）
+    rm -f "$tmp/nvim.cwd" "$tmp/nvim.args" "$tmp/fzf.stdin"
+    if ! HOME="$tmp/home" PATH="$tmp/bin:$PATH" \
+      bash "$ROOT/home/.tmux/scripts/palette.sh" --direct; then
+      fail "palette.sh --direct neovim branch exited nonzero on $fmt fixture"
+    fi
+    [ -f "$tmp/nvim.cwd" ] || \
+      fail "palette.sh --direct never exec'd nvim on $fmt fixture"
+    [ "$(cat "$tmp/nvim.cwd")" = "$ROOT/home" ] || \
+      fail "palette.sh --direct nvim cwd wrong on $fmt fixture"
+    grep -qxF '.' "$tmp/nvim.args" || \
+      fail "palette.sh --direct nvim args wrong on $fmt fixture"
+  done
+  rm -rf "$tmp"
 }
 
 # prefix+S-Left/S-Right 契约：swap 必须 -d（焦点随窗口走，否则留在原槽
@@ -131,6 +194,7 @@ test_server_path_fix_precedes_tpm
 test_update_environment_keeps_term_vars
 test_prefix_o_fallback_chain
 test_palette_binding
+test_palette_neovim_extraction
 test_prefix_dot_renumber_binding
 test_relative_shift_bindings
 test_no_comma_style_inside_conditional

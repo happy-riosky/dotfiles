@@ -45,7 +45,7 @@
 # 调试: ZEN_TMUX="tmux -L zentest" 换隔离 server 驱动，不碰真实会话
 #       （焦点类钩子无附着客户端不触发，只能断言装配）
 # CLI 陷阱（tmux 3.5a 实测）: display-message 取值必须 -p（无 -p 不产出
-#       stdout，空串进算术变 0，曾致 rebalance 静默早退）；-t 给 pane 或
+#       stdout，空串进算术变 0，rebalance 会静默早退）；-t 给 pane 或
 #       window id 均可——window 解析为其活动 pane（本脚本 -pt @win 即用此）；不带 -t 的 list-panes/show -w 解析到会话
 #       "当前窗口"（附着客户端所在窗口），后台窗口排查必须显式 -t；
 #       show -w -v 对无窗口本地值的选项返回空串（无全局回退），而
@@ -332,7 +332,9 @@ zen_off() {
   [ "$fast" = 1 ] && printf '%s\n' "$ids" | grep -qx "$left" || fast=0
   [ "$fast" = 1 ] && printf '%s\n' "$ids" | grep -qx "$right" || fast=0
   [ "$fast" = 1 ] && [ "$(printf '%s\n' "$ids" | grep -c .)" = 3 ] || fast=0
-  { [ "$fast" = 1 ] && ! printf '%s' "$layout" | grep -q '[{[]'; } || fast=0
+  # 布局无嵌套（单 pane 快照）才可 fast：旧逗号格式嵌套为 '{'，3.8+ JSON
+  # 格式整体带 '{}' 但仅多 pane 才有 "c"（children）——两种格式一并探测。
+  { [ "$fast" = 1 ] && ! printf '%s' "$layout" | grep -qE '\{|"c"'; } || fast=0
   if [ "$fast" = 1 ]; then
     t kill-pane -a -t "$main" 2>/dev/null || true
   else
