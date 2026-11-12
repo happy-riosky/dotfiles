@@ -210,4 +210,17 @@ command -v cowthink >/dev/null 2>&1 && \
 	alias swanthink='cowthink -f "$DOTFILES_ROOT/manual/cowsay/swan.cow"'
 command -v cowsay >/dev/null 2>&1 && \
 	alias swanhonk='cowsay -f "$DOTFILES_ROOT/manual/cowsay/swanhonk.cow"'
+# oi：fzf 跨项目挑选 opencode 会话，以该会话启动 TUI。直查 opencode.db 拿
+# 全部项目会话（`opencode session list` 只列当前项目）；选中后经根命令隐藏
+# flag `--session <id> <dir>` 打开该会话。--session 未见于 --help，属隐藏
+# flag，升级后若失效 opencode 自行报错。取消选择返回 130。
+command -v opencode >/dev/null 2>&1 && command -v fzf >/dev/null 2>&1 && oi() {
+	local sel id dir
+	sel="$(opencode db "SELECT id, ifnull(title,'(无标题)'), directory, datetime(time_updated/1000,'unixepoch','localtime') FROM session ORDER BY time_updated DESC" --format tsv 2>/dev/null \
+		| tail -n +2 | fzf --delimiter='\t' --with-nth=2,3,4 --header='opencode sessions (all projects)' || true)"
+	[ -n "$sel" ] || return 130
+	id="$(printf '%s' "$sel" | cut -f1)"
+	dir="$(printf '%s' "$sel" | cut -f3)"
+	opencode --session "$id" "$dir"
+}
 DOTFILES_LOAD_TRACE="${DOTFILES_LOAD_TRACE}:aliases"
