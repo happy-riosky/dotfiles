@@ -182,9 +182,10 @@ opencode accent、yazi 选中标记）的单一真源是
   Nerd Font（nvim 等已强制，见 docs/neovim.md）。
 - **vendored tmux-power 维护**：正文除文件头与 [PATCH] 标记段（
   `build_left_status` 的 prefix 反色、`configure_ui_styles` 的窗口 tab
-  海拔、3.8 主题默认值接管、prompt/message `fill=`+`prompt-cursor-*`
-  还原（accent 条 g0 字；3.8 需显式 `fill=` 才清底，3.3a 门控跳过）外与
-  上游 d69c4d7
+  海拔、3.8 主题默认值接管（popup/menu 类及 fill-character——后者管
+  单 pane 浮起后的窗口底，接管为 g3 深三档）、prompt/message `fill=`
+  +`prompt-cursor-*` 还原（accent 条 g0 字；3.8 需显式 `fill=` 才清
+  底，3.3a 门控跳过）外与上游 d69c4d7
   逐字一致——规则：**偏好一律走 .tmux.conf 的
   `@tmux_power_*` 选项，正文只允许 [PATCH] 标记段**；更新 =
   clone/fetch 上游 → diff → 同步正文与文件头 commit 标注，并**重打

@@ -234,7 +234,12 @@ configure_ui_styles() {
     #   均为 themedarkgrey 内置色——统一接管为 popup 同款（边框 fg=$G3
     #   bg=$G0、菜单底 $G0/$G4、选中行同 mode-style 的 accent 反白）。
     #   copy-mode 搜索高亮/scrollbar/preview 等语义色保持 theme 默认。
-    # set-option -gq 容忍 <3.3（无 popup 选项）的老平台。
+    # ④ fill-character（3.4+）：is_inside（pane 未覆盖的窗口区，即单
+    #   pane 浮起后的底）默认 bg=themedarkgrey 内置色，同款泄漏——接
+    #   管 $G3（较 $G0 底深三档，浮窗分层更明显）；is_outside（窗口
+    #   外）$G3 ~ 纹理一并 tinty 化。
+    # set-option -gq 容忍老平台未知选项（popup <3.3、fill-character
+    # <3.4 均静默跳过）。
     tmux_set window-status-current-style "fg=$TC,bg=$G2,none"
     tmux_set popup-style        "fg=$G4,bg=$G0"
     tmux_set popup-border-style "fg=$G3,bg=$G0"
@@ -243,6 +248,7 @@ configure_ui_styles() {
     tmux_set menu-border-style           "fg=$G3,bg=$G0"
     tmux_set menu-selected-style         "fg=$G4,bg=$TC"
     tmux_set display-panes-border-style  "fg=$G3,bg=$G0"
+    tmux_set fill-character "#{?is_inside,#[bg=$G3] ,#[fg=$G3]#[acs]~}"
 
     tmux_set pane-border-style "fg=$G3,bg=default"
     tmux_set pane-active-border-style "fg=$TC,bg=default"

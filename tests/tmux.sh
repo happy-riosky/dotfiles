@@ -117,7 +117,7 @@ test_palette_binding() {
 test_floating_pane_bindings() {
   local conf="$ROOT/home/.tmux.conf" key marker
   for spec in 'C-l lazygit' 'C-y yazi' 'C-g askai' 'C-t zsh' 'C-d gd' \
-    'C-f config-popup.ron'; do
+    'C-f rmpc'; do
     key=${spec%% *}; marker=${spec#* }
     grep -q "^bind $key display-popup" "$conf" || \
       fail "prefix+$key legacy display-popup binding missing (<3.8 fallback)"
@@ -126,6 +126,17 @@ test_floating_pane_bindings() {
   done
   grep -qE 'bind C-l new-pane .*LG_CONFIG_FILE' "$conf" || \
     fail 'prefix+C-l floating pane must assemble LG_CONFIG_FILE'
+  grep -qF 'join-pane -h -t !' "$conf" || \
+    fail 'prefix+V horizontal join missing'
+  grep -qF 'join-pane -v -t !' "$conf" || \
+    fail 'prefix+S vertical join missing'
+  grep -qF '#{e|>:#{window_panes},1}' "$conf" || \
+    fail 'prefix+V/S single-pane fallback guard missing'
+  grep -qF "break-pane -W -x 80% -y 80% -X 10% -Y 10%" "$conf" || \
+    fail 'prefix+V/S float default size/position missing'
+  grep -qF "fill-character \"#{?is_inside,#[bg=\$G3] " \
+    "$ROOT/home/.tmux/scripts/tmux-power.tmux" || \
+    fail 'floating backdrop fill-character takeover missing'
   ! grep -q 'bind C-p' "$conf" || \
     fail 'prefix+C-p ipython binding should be removed'
 }
