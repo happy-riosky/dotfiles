@@ -1,5 +1,6 @@
--- jless.nvim: read .jsonl as humans — collapsible tree powered by a patched
--- jless (string values render raw, no quotes/escapes). Takes over *.jsonl.
+-- jless.nvim: read .json/.jsonl as humans — collapsible tree powered by a
+-- patched jless (string values render raw, no quotes/escapes). Takes over
+-- *.json and *.jsonl.
 -- Keys inside a view: jkhl move/expand, c/e deep collapse/expand, / ? search,
 -- yv raw value, yq jq path, yy folded value, R re-render at window width,
 -- q quit. :JlessView <file> opens any JSON/JSONL file this way.
@@ -8,7 +9,7 @@
 
 vim.pack.add { 'https://github.com/wusche1/jless.nvim' }
 
-require('jless').setup {}
+require('jless').setup { pattern = { '*.json', '*.jsonl' } }
 
 -- Cursor bridge: the plugin syncs the cursor one-way only (after each
 -- forwarded key, the nvim cursor snaps onto jless's focused ▶/▼ row), so
