@@ -88,14 +88,17 @@ gd
 
 ## tmux 命令面板（prefix+C-k）
 
-`prefix+C-k` 打开二级命令面板（受管 `~/.tmux/scripts/palette.sh`）：
-第一级选命令（`gh-dash` / `lazygit` / `neovim`），第二级选仓库/项目，
-选定后直接启动对应面板（tmux >= 3.8 浮窗 `--direct` exec；<3.8 经嵌套
-会话 popup）。
+`prefix+C-k` 打开命令面板（受管 `~/.tmux/scripts/palette.sh`）：一级直接
+列出 `gh-dash:owner/repo` / `lazygit:/path` / `neovim:/path` 目标，按面板
+最近选择排序；选中即启动，无需再选仓库/项目。列表末尾保留三个普通命令
+入口，可进入对应类型的完整二级列表；二级选择同样会更新 MRU 历史。
+历史位于 `${XDG_STATE_HOME:-$HOME/.local/state}/tmux/palette.tsv`（运行时
+状态，不入库），ESC/C-c 不写入。启动方式不变（tmux >= 3.8 浮窗
+`--direct` exec；<3.8 经嵌套会话 popup）。
 
 **gh-dash**：
 
-1. 第二级从常用仓库清单选择，清单为受管的
+1. 直达目标与二级列表均来自常用仓库清单，清单为受管的
    `home/.config/gh-dash/favorite-repos.txt`（链到
    `~/.config/gh-dash/favorite-repos.txt`）：每行一个 `owner/repo`，
    支持整行/行内 `#` 注释与空行（启动时过滤）；
@@ -106,7 +109,7 @@ gd
 
 **lazygit**：
 
-1. 第二级读 lazygit `state.yml` 的 `recentrepos`（最近仓库，自动
+1. 直达目标与二级列表读 lazygit `state.yml` 的 `recentrepos`（最近仓库，自动
    维护——上游无收藏仓库功能，jesseduffield/lazygit#3813、#4017 仍
    open）。状态文件随 `CONFIG_DIR` 重定向（`darwin.sh`）落
    `~/.config/lazygit/state.yml`，不可读时 macOS 兜底遗留的
@@ -117,7 +120,7 @@ gd
 
 **neovim**：
 
-1. 第二级读 project.nvim 的历史
+1. 直达目标与二级列表读 project.nvim 的历史
    `~/.local/share/nvim/project_nvim/project_history.json`（即
    `<leader>sp` Telescope projects 的数据源，见
    `home/.config/nvim/lua/custom/plugins/project.lua`），同样滤掉已
@@ -127,8 +130,8 @@ gd
    是笔记场景特化）；主题自动跟随终端，无需环境注入。
 
 任一级 ESC/C-c、来源缺失或为空均静默退出。面板 85% 与 C-d 一致
-（<3.8 popup 无法中途改尺寸，两级 fzf 选择共用此尺寸）。未来扩展命令：
-palette.sh 第一级列表加一行 + case 加一分支。
+（<3.8 popup 无法中途改尺寸，一级直达与二级选择共用此尺寸）。未来扩展
+命令：palette.sh 添加数据源、候选目标与 launch 分支。
 
 ## sub-issues 面板（m）
 

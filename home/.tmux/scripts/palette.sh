@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# palette.sh - prefix+C-k 二级命令面板（弹窗总注释见 .tmux.conf）：
+# palette.sh - prefix+C-k 命令面板（弹窗总注释见 .tmux.conf）：
+# 一级列出 gh-dash / lazygit / neovim 的直达目标，按面板最近选择排序；
+# 普通命令入口仍提供各类型的完整二级列表。历史存于 XDG state，不入库。
 #   gh-dash  经 ~/.config/gh-dash/favorite-repos.txt 选常用仓库，以
 #            GH_REPO=owner/repo 注入嵌套会话启动 gd——gd 视其为显式
 #            repo 上下文（smart filtering 收敛所有 section 到该仓库，
@@ -29,67 +31,139 @@ if [ "${1:-}" = "--direct" ]; then
   direct=1
 fi
 
-cmd="$(printf 'gh-dash\nlazygit\nneovim\n' | fzf --reverse --header 'Command')" || exit 0
-case "$cmd" in
-  gh-dash)
-    repos="${XDG_CONFIG_HOME:-$HOME/.config}/gh-dash/favorite-repos.txt"
-    # 过滤整行/行内 # 注释、首尾空白与空行；清单缺失/为空静默退出
-    repo_list="$(sed -E -e 's/#.*$//' -e 's/^[[:space:]]+//' \
-      -e 's/[[:space:]]+$//' -e '/^$/d' "$repos" 2>/dev/null || true)"
-    [ -n "$repo_list" ] || exit 0
-    repo="$(printf '%s\n' "$repo_list" \
-      | fzf --reverse --header 'gh-dash: repo')" || exit 0
-    if [ "$direct" = 1 ]; then
-      exec env GH_REPO="$repo" gd
-    fi
-    exec tmux new-session -e "GH_REPO=$repo" gd \
-      \; set status off \; set destroy-unattached on
-    ;;
-  lazygit)
-    state="${CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/lazygit}/state.yml"
-    if [ ! -r "$state" ] && [ -r "$HOME/Library/Application Support/lazygit/state.yml" ]; then
-      state="$HOME/Library/Application Support/lazygit/state.yml"
-    fi
-    [ -r "$state" ] || exit 0
-    # 提取 recentrepos 列表（行首非空白的顶层键即终止）
-    repo_list="$(awk '/^recentrepos:/{f=1;next} f&&/^[^[:space:]]/{f=0} f&&/^[[:space:]]*-/{sub(/^[[:space:]]*-[[:space:]]*/,"");print}' "$state" \
-      | awk '!seen[tolower($0)]++' \
-      | while IFS= read -r p; do
-          if [ -d "$p" ]; then printf '%s\n' "$p"; fi
-        done)"
-    [ -n "$repo_list" ] || exit 0
-    repo="$(printf '%s\n' "$repo_list" \
-      | fzf --reverse --header 'lazygit: repo')" || exit 0
-    cfg="$HOME/.config/lazygit/config.yml"
-    t="$HOME/.config/lazygit/tinty.yml"
-    [ -f "$t" ] && cfg="$cfg,$t"
-    if [ "$direct" = 1 ]; then
-      cd "$repo"
-      exec env LG_CONFIG_FILE="$cfg" lazygit
-    fi
-    exec tmux new-session -c "$repo" -e "LG_CONFIG_FILE=$cfg" lazygit \
-      \; set status off \; set destroy-unattached on
-    ;;
-  neovim)
-    hist="$HOME/.local/share/nvim/project_nvim/project_history.json"
-    [ -r "$hist" ] || exit 0
-    # 提 "path" 值：write_history 写单行紧凑 JSON（vim.json.encode 无
-    # indent），import/export 路径写多行 pretty——grep -o 按出现次数匹配，
-    # 两种布局皆正确（按行 sed 在紧凑格式下贪婪命中末条，见 tests/tmux.sh）
-    proj_list="$(grep -o '"path"[[:space:]]*:[[:space:]]*"[^"]*"' "$hist" \
-      | sed 's/^"[^"]*"[[:space:]]*:[[:space:]]*"\([^"]*\)"$/\1/' \
-      | awk '!seen[tolower($0)]++' \
-      | while IFS= read -r p; do
-          if [ -d "$p" ]; then printf '%s\n' "$p"; fi
-        done)"
-    [ -n "$proj_list" ] || exit 0
-    proj="$(printf '%s\n' "$proj_list" \
-      | fzf --reverse --header 'neovim: project')" || exit 0
-    if [ "$direct" = 1 ]; then
-      cd "$proj"
-      exec nvim .
-    fi
-    exec tmux new-session -c "$proj" nvim . \
-      \; set status off \; set destroy-unattached on
-    ;;
-esac
+history="${XDG_STATE_HOME:-$HOME/.local/state}/tmux/palette.tsv"
+
+gh_repos() {
+  local repos="${XDG_CONFIG_HOME:-$HOME/.config}/gh-dash/favorite-repos.txt"
+  [ -r "$repos" ] || return 0
+  sed -E -e 's/#.*$//' -e 's/^[[:space:]]+//' \
+    -e 's/[[:space:]]+$//' -e '/^$/d' "$repos"
+}
+
+lazygit_repos() {
+  local state="${CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/lazygit}/state.yml"
+  if [ ! -r "$state" ] && [ -r "$HOME/Library/Application Support/lazygit/state.yml" ]; then
+    state="$HOME/Library/Application Support/lazygit/state.yml"
+  fi
+  [ -r "$state" ] || return 0
+  awk '/^recentrepos:/{f=1;next} f&&/^[^[:space:]]/{f=0} f&&/^[[:space:]]*-/{sub(/^[[:space:]]*-[[:space:]]*/,"");print}' "$state" \
+    | awk '!seen[tolower($0)]++' \
+    | while IFS= read -r p; do
+        if [ -d "$p" ]; then printf '%s\n' "$p"; fi
+      done
+}
+
+neovim_projects() {
+  local hist="$HOME/.local/share/nvim/project_nvim/project_history.json"
+  [ -r "$hist" ] || return 0
+  # write_history 写紧凑 JSON，import/export 写多行 pretty；按出现次数提取
+  grep -o '"path"[[:space:]]*:[[:space:]]*"[^"]*"' "$hist" \
+    | sed 's/^"[^"]*"[[:space:]]*:[[:space:]]*"\([^"]*\)"$/\1/' \
+    | awk '!seen[tolower($0)]++' \
+    | while IFS= read -r p; do
+        if [ -d "$p" ]; then printf '%s\n' "$p"; fi
+      done
+}
+
+append_candidates() {
+  local kind="$1" list="$2" target
+  [ -n "$list" ] || return 0
+  while IFS= read -r target; do
+    printf '%s:%s\t%s\t%s\n' "$kind" "$target" "$kind" "$target"
+  done <<< "$list"
+}
+
+remember() {
+  local kind="$1" target="$2" label="$1:$2" tmp
+  mkdir -p "${history%/*}"
+  tmp="$(mktemp "${history}.tmp.XXXXXX")"
+  printf '%s\t%s\t%s\n' "$label" "$kind" "$target" > "$tmp"
+  if [ -r "$history" ]; then
+    awk -F '\t' -v label="$label" '$1 != label' "$history" >> "$tmp"
+  fi
+  mv "$tmp" "$history"
+}
+
+launch() {
+  local kind="$1" target="$2" repo proj cfg t
+  remember "$kind" "$target"
+  case "$kind" in
+    gh-dash)
+      repo="$target"
+      if [ "$direct" = 1 ]; then
+        exec env GH_REPO="$repo" gd
+      fi
+      exec tmux new-session -e "GH_REPO=$repo" gd \
+        \; set status off \; set destroy-unattached on
+      ;;
+    lazygit)
+      repo="$target"
+      cfg="$HOME/.config/lazygit/config.yml"
+      t="$HOME/.config/lazygit/tinty.yml"
+      [ -f "$t" ] && cfg="$cfg,$t"
+      if [ "$direct" = 1 ]; then
+        cd "$repo"
+        exec env LG_CONFIG_FILE="$cfg" lazygit
+      fi
+      exec tmux new-session -c "$repo" -e "LG_CONFIG_FILE=$cfg" lazygit \
+        \; set status off \; set destroy-unattached on
+      ;;
+    neovim)
+      proj="$target"
+      if [ "$direct" = 1 ]; then
+        cd "$proj"
+        exec nvim .
+      fi
+      exec tmux new-session -c "$proj" nvim . \
+        \; set status off \; set destroy-unattached on
+      ;;
+  esac
+}
+
+candidates="$(
+  {
+    append_candidates gh-dash "$(gh_repos)"
+    append_candidates lazygit "$(lazygit_repos)"
+    append_candidates neovim "$(neovim_projects)"
+  } | awk -F '\t' '!seen[$1]++'
+)"
+ordered="$candidates"
+if [ -n "$candidates" ] && [ -r "$history" ]; then
+  ordered="$(awk -F '\t' '
+    NR == FNR { if (!seen[$1]++) order[++n] = $1; next }
+    { row[$1] = $0; source[++m] = $1 }
+    END {
+      for (i = 1; i <= n; i++) if (order[i] in row) print row[order[i]]
+      for (i = 1; i <= m; i++) if (!(source[i] in seen)) print row[source[i]]
+    }
+  ' "$history" <(printf '%s\n' "$candidates"))"
+fi
+
+selection="$(
+  {
+    [ -z "$ordered" ] || printf '%s\n' "$ordered"
+    printf 'gh-dash\tgh-dash\t\nlazygit\tlazygit\t\nneovim\tneovim\t\n'
+  } | fzf --delimiter=$'\t' --with-nth=1 --cycle --reverse --header 'Command or target'
+)" || exit 0
+IFS=$'\t' read -r _ kind target <<< "$selection"
+
+if [ -z "$target" ]; then
+  case "$kind" in
+    gh-dash)
+      targets="$(gh_repos)"
+      header='gh-dash: repo'
+      ;;
+    lazygit)
+      targets="$(lazygit_repos)"
+      header='lazygit: repo'
+      ;;
+    neovim)
+      targets="$(neovim_projects)"
+      header='neovim: project'
+      ;;
+  esac
+  [ -n "$targets" ] || exit 0
+  target="$(printf '%s\n' "$targets" | fzf --cycle --reverse --header "$header")" || exit 0
+fi
+
+launch "$kind" "$target"

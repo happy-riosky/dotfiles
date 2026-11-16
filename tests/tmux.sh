@@ -81,7 +81,7 @@ test_prefix_dot_renumber_binding() {
     fail 'prefix+. occupied branch must park at :999 then insert with -b'
 }
 
-# prefix+C-k 二级命令面板契约：经受管 palette.sh 启动，GH_REPO 注入嵌套
+# prefix+C-k 命令面板契约：经受管 palette.sh 启动，GH_REPO 注入嵌套
 # 会话（gd 显式 repo 上下文），收尾必须 destroy-unattached（防 prefix+d
 # 泄漏游离会话）。tmux >= 3.8 双绑定：modal floating pane（new-pane -O）
 # 传 --direct 直接 exec 应用（无嵌套会话）；display-popup 绑定保留为
@@ -108,6 +108,8 @@ test_palette_binding() {
     fail 'palette.sh --direct must exec lazygit with LG_CONFIG_FILE'
   grep -qF 'exec nvim .' "$script" || \
     fail 'palette.sh --direct must exec nvim at the selected project'
+  [ "$(grep -c 'fzf .*--cycle' "$script")" = 2 ] || \
+    fail 'palette.sh both fzf levels must wrap from first to last with arrowUp'
 }
 
 # 3.8 浮窗层契约：六个内容型绑定逐键有 new-pane 门控 + <3.8
@@ -149,7 +151,7 @@ test_palette_neovim_extraction() {
   for fmt in compact pretty; do
     [ "$fmt" = pretty ] && cp "$tmp/pretty.json" "$tmp/home/$hist"
     rm -f "$tmp/tmux.args" "$tmp/fzf.stdin"
-    if ! HOME="$tmp/home" PATH="$tmp/bin:$PATH" \
+    if ! HOME="$tmp/home" CONFIG_DIR="$tmp/home/.config/lazygit" PATH="$tmp/bin:$PATH" \
       bash "$ROOT/home/.tmux/scripts/palette.sh"; then
       fail "palette.sh neovim branch exited nonzero on $fmt fixture"
     fi
@@ -165,7 +167,7 @@ test_palette_neovim_extraction() {
       fail "palette.sh neovim branch launched the wrong project on $fmt fixture"
     # --direct：不经 tmux，exec nvim 于选定项目根（tail -1 = 第二项）
     rm -f "$tmp/nvim.cwd" "$tmp/nvim.args" "$tmp/fzf.stdin"
-    if ! HOME="$tmp/home" PATH="$tmp/bin:$PATH" \
+    if ! HOME="$tmp/home" CONFIG_DIR="$tmp/home/.config/lazygit" PATH="$tmp/bin:$PATH" \
       bash "$ROOT/home/.tmux/scripts/palette.sh" --direct; then
       fail "palette.sh --direct neovim branch exited nonzero on $fmt fixture"
     fi
@@ -176,6 +178,73 @@ test_palette_neovim_extraction() {
     grep -qxF '.' "$tmp/nvim.args" || \
       fail "palette.sh --direct nvim args wrong on $fmt fixture"
   done
+  rm -rf "$tmp"
+}
+
+# palette 一级直达 + 跨命令 MRU：直达只跑一级 fzf；普通入口的二级选择也
+# 写入历史并在下次提升；取消不得改历史。
+test_palette_mru_direct() {
+  local tmp hist selection first second fzf_calls
+  tmp="$(mktemp -d)"
+  hist="$tmp/state/tmux/palette.tsv"
+  mkdir -p "$tmp/home/.config/gh-dash" "$tmp/home/.config/lazygit" \
+    "$tmp/home/.local/share/nvim/project_nvim" "$tmp/bin"
+  printf 'owner/repo\n' > "$tmp/home/.config/gh-dash/favorite-repos.txt"
+  printf 'recentrepos:\n    - %s\n    - %s\n' "$ROOT" "$ROOT/home" \
+    > "$tmp/home/.config/lazygit/state.yml"
+  printf '[{"path":"%s"},{"path":"%s"}]' "$ROOT" "$ROOT/home" \
+    > "$tmp/home/.local/share/nvim/project_nvim/project_history.json"
+  cat > "$tmp/bin/fzf" <<EOF
+#!/usr/bin/env bash
+count=0
+[ ! -f "$tmp/fzf.count" ] || count="\$(cat "$tmp/fzf.count")"
+count=\$((count + 1))
+printf '%s\n' "\$count" > "$tmp/fzf.count"
+in="\$(cat)"
+printf '%s\n' "\$in" > "$tmp/fzf.stdin.\$count"
+[ "\${FZF_CANCEL:-0}" != 1 ] || exit 1
+if [ -n "\${FZF_SELECTION:-}" ]; then
+  selected="\$(printf '%s\n' "\$in" | awk -F '\\t' -v selected="\$FZF_SELECTION" '\$1 == selected')"
+  if [ -n "\$selected" ]; then
+    printf '%s\n' "\$selected"
+    exit 0
+  fi
+fi
+printf '%s\n' "\$in" | tail -1
+EOF
+  printf '#!/usr/bin/env bash\nprintf "%%s\n" "$@" > "%s/tmux.args"\n' "$tmp" > "$tmp/bin/tmux"
+  chmod +x "$tmp/bin/fzf" "$tmp/bin/tmux"
+
+  selection="neovim:$ROOT/home"
+  HOME="$tmp/home" XDG_STATE_HOME="$tmp/state" CONFIG_DIR="$tmp/home/.config/lazygit" PATH="$tmp/bin:$PATH" \
+    FZF_SELECTION="$selection" bash "$ROOT/home/.tmux/scripts/palette.sh"
+  [ "$(cat "$tmp/fzf.count")" = 1 ] || fail 'palette direct target opened a second fzf'
+  grep -qF -- "-c" "$tmp/tmux.args" || fail 'palette direct neovim missing -c'
+  grep -qF "$ROOT/home" "$tmp/tmux.args" || fail 'palette direct neovim launched wrong project'
+
+  selection="lazygit:$ROOT"
+  HOME="$tmp/home" XDG_STATE_HOME="$tmp/state" CONFIG_DIR="$tmp/home/.config/lazygit" PATH="$tmp/bin:$PATH" \
+    FZF_SELECTION="$selection" bash "$ROOT/home/.tmux/scripts/palette.sh"
+  [ "$(head -1 "$hist" | cut -f1)" = "lazygit:$ROOT" ] || \
+    fail 'palette history was not updated for direct selection'
+
+  cp "$hist" "$tmp/history.before"
+  HOME="$tmp/home" XDG_STATE_HOME="$tmp/state" CONFIG_DIR="$tmp/home/.config/lazygit" PATH="$tmp/bin:$PATH" \
+    FZF_CANCEL=1 bash "$ROOT/home/.tmux/scripts/palette.sh"
+  cp "$tmp/fzf.stdin.$(cat "$tmp/fzf.count")" "$tmp/menu"
+  first="$(awk -F '\t' 'NR == 1 {print $1}' "$tmp/menu")"
+  second="$(awk -F '\t' 'NR == 2 {print $1}' "$tmp/menu")"
+  [ "$first" = "lazygit:$ROOT" ] || fail 'palette most recent target is not first'
+  [ "$second" = "neovim:$ROOT/home" ] || fail 'palette MRU order is not preserved'
+  cmp -s "$hist" "$tmp/history.before" || fail 'palette cancel modified history'
+
+  fzf_calls="$(cat "$tmp/fzf.count")"
+  HOME="$tmp/home" XDG_STATE_HOME="$tmp/state" CONFIG_DIR="$tmp/home/.config/lazygit" PATH="$tmp/bin:$PATH" \
+    FZF_SELECTION='neovim' bash "$ROOT/home/.tmux/scripts/palette.sh"
+  [ "$(cat "$tmp/fzf.count")" = $((fzf_calls + 2)) ] || \
+    fail 'palette command entry must open its second fzf'
+  [ "$(head -1 "$hist" | cut -f1)" = "neovim:$ROOT/home" ] || \
+    fail 'palette second-level selection was not promoted in history'
   rm -rf "$tmp"
 }
 
@@ -214,6 +283,7 @@ test_prefix_o_fallback_chain
 test_palette_binding
 test_floating_pane_bindings
 test_palette_neovim_extraction
+test_palette_mru_direct
 test_prefix_dot_renumber_binding
 test_relative_shift_bindings
 test_no_comma_style_inside_conditional
