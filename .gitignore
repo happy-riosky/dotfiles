@@ -3,6 +3,9 @@
 **/auth.json
 **/*license*
 *.local
+!home/.local/
+!home/.local/bin/
+!home/.local/bin/ocv-client
 
 # manual/keyboards/vial: python cache + local-only backups (build.py --write)
 __pycache__/

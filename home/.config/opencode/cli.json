@@ -1,0 +1,42 @@
+{
+  "$schema": "https://opencode.ai/v2/cli.json",
+  "tabs": {
+    "mode": "off"
+  },
+  "theme": {
+    "name": "tinty-current",
+    "mode": "light"
+  },
+  "keybinds": {
+    "session.rename": "none",
+    "session.delete": "none",
+    "session.pin.toggle": "none",
+    "input.newline": "shift+enter",
+    "vim.normal": {
+      "session.rename": "shift+r",
+      "session.delete": "d",
+      "session.pin.toggle": "p"
+    }
+  },
+  "plugins": [
+    "./tui-plugins/tinty-theme"
+  ],
+  "diffs": {
+    "wrap": "word"
+  },
+  "prompt": {
+    "editor": true
+  },
+  "session": {
+    "sidebar": "auto",
+    "scrollbar": false,
+    "thinking": "hide"
+  },
+  "animations": true,
+  "vim": true,
+  "vim_modal_input": true,
+  "vim_system_clipboard_register": true,
+  "terminal": {
+    "title": true
+  }
+}

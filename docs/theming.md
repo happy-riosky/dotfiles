@@ -2,7 +2,8 @@
 
 [tinty](https://github.com/tinted-theming/tinty) 统一管理 base16/base24 配色，
 一条命令同时切换 kitty、zsh（含 fzf）、tmux、nvim/vim、git-delta 的主题；
-opencode/lazygit/yazi/glow/gh-dash 经 `scripts/tinty/generate` 与启动器跟随。
+opencode/ocv 由 v2 TUI 插件跟随，lazygit/yazi/glow/gh-dash 经
+`scripts/tinty/generate` 与启动器跟随。
 
 ## 布局：受管 vs 运行时
 
@@ -14,9 +15,9 @@ opencode/lazygit/yazi/glow/gh-dash 经 `scripts/tinty/generate` 与启动器跟�
 | `home/.tmux/scripts/tmux-power.tmux`、`home/.tmux/scripts/uptime.sh` | 受管（vendored wfxr/tmux-power @ d69c4d7，MIT，许可见 `docs/third-party/tmux-power-MIT.md` / uptime 段纯文本发射器） |
 | `home/.config/lazygit/{config,frappe,latte-theme}.yml` | 受管（lazygit 基础+overlay） |
 | `home/.config/gh-dash/config.yml`、`home/.local/bin/gd` | 受管（gh-dash 主题中立基础配置 / tinty 感知启动器） |
-| `home/.config/opencode/tui-plugins/tinty-theme.js`、`home/.config/opencode/themes/catppuccin-frappe-yellow.json` | 受管（实时跟随插件 / 无 tinty 回退主题） |
+| `home/.config/opencode/tui-plugins/tinty-theme/{tui,theme}.js`、`home/.config/opencode/themes/catppuccin-frappe-yellow.json` | 受管（v2 实时跟随插件 / 无 tinty 回退源） |
 | `home/.vim/autoload/lightline/colorscheme/tinty.vim` | 受管（vim lightline 动态配色：tinty 调色板 / frappe 兜底双态） |
-| `~/.config/opencode/themes/tinty-*.json` | tinty-theme 插件生成（每 scheme 一个），**不入库** |
+| `~/.config/opencode/themes/tinty-current.json` | tinty-theme 插件生成的固定名 v2 主题，两端共享并热加载，**不入库** |
 | `scripts/tinty/{generate,yazi-flavor.template,yazi-tmtheme.template,glow.template,lazygit.template,gh-dash.template}` | 受管（运行时主题产物生成器与模板：yazi flavor / glow 样式 / lazygit overlay / gh-dash overlay） |
 | `~/.config/yazi/flavors/tinty-{dark,light}.yazi/`、`~/.config/tinted-theming/tinty-glow.json`、`~/.config/lazygit/tinty.yml`、`~/.config/gh-dash/tinty{,-context}.yml` | 生成器输出，**不入库** |
 | `platforms/darwin/home/.config/git/config` | 受管（delta pager + 主题 include，仅 macOS） |
@@ -68,8 +69,9 @@ opencode accent、yazi 选中标记）的单一真源是
 - **机制**：写槽位 → `tinty apply "$(tinty current)"`（tinty 对同 scheme
   重复 apply 无短路、必重跑全部 hooks 并注入调色板 env）→ 刷新
   `scripts/tinty/generate` 产物。
-- **跟随面**：tmux 状态栏即时（hook 热加载）；opencode ≤3s（插件轮询，
-  主题名带 `-a<槽位>` 后缀换新；`secondary` 键除外，见 opencode 节）；
+- **跟随面**：tmux 状态栏即时（hook 热加载）；opencode/ocv ≤3s（插件轮询，
+  固定 `tinty-current.json` 内容变化后由 v2 热加载；`secondary` 键除外，
+  见 opencode 节）；
   vim lightline 聚焦时（FocusGained 重读）；
   lazygit/glow/gh-dash 下次经 `lg`/`gl`/`gd` 启动刷新；yazi 下次 `y` 启动
   或按 `R` 原地重启。
@@ -222,23 +224,18 @@ opencode accent、yazi 选中标记）的单一真源是
   背景块，防深浅错配刺眼）；glow 的 `-s` 只认内建样式名或 JSON 绝对路径
   （不支持 `~` 展开与命名查找），显式 `-s` 不覆盖。无生成物时 darwin 按
   macOS 外观选内建 dark/light、其余平台透传。
-- **opencode**：`tinty-theme.js`（TUI 插件，必须列在 `tui.json` 的
-  `plugin` 数组，无目录自动发现）读 `current_scheme` 与 accent 槽位生成
-  `tinty-<system>-<slug>-a<accent>`（每 scheme×accent 一个，dark/light
-  同值，tmux 内也正确）并 `theme.set`；每 3s 轮询，apply/cycle 或
-  `theme accent` 后运行中会话即时切换（install 对同名不重拷，故 accent
-  变更换名生效；同 scheme 旧 accent/无后缀遗留主题文件顺带清理）。
+- **opencode/ocv**：`tui-plugins/tinty-theme/` 是 v2 TUI 插件，两端共享
+  `~/.config/opencode/cli.json` 声明加载。它读
+  `current_scheme` 与 accent 槽位，每 3s 更新各自的
+  `themes/tinty-current.json`；v2 文件 watcher 热加载固定主题名，dark/light
+  同值，tmux 内也正确。v1 的 `theme.install/set` 已移除，scheme/accent
+  变化不再靠更换主题名；旧 per-scheme/accent 文件会顺带清理。
   accent 槽只灌 `accent`/`markdownEmph`/`markdownBlockQuote`（交互强调面：
   question/permission 边框与 Confirm、prompt 提示符、plan 徽标）；
-  **`secondary` 恒钉 scheme 黄 base0A**——agent 徽标两条路（本机 config
-  的 `agent.build.color: "secondary"` 引用、categorical 调色板首位取
-  secondary hue）都取它，钉住即 build 徽标等标识面恒黄，跨 opencode 版本
-  收敛（dev 起 agent color 改 hex-only、引用被静默丢弃，categorical 路径
-  兜底仍黄；`agent.plan.color: "primary"` 引用届时失效，plan 徽标落
-  categorical[1] 开始跟 accent，已知漂移）。
-  无 tinty 时静默回落 `catppuccin-frappe-yellow`（frappe 单色：双槽同值，
-  黄 `#f9e2af` 保留，`T` 翻转明暗无视觉效果）。diff 槽位全部**预混为不
-  透明色**（对齐上游生成器 `tint(bg, accent, alpha)` 的做法）：正文 =
+  **`secondary` 恒钉 scheme 黄 base0A**，保持 build 徽标等标识面恒黄。
+  无 tinty 时复制 `catppuccin-frappe-yellow` 为运行时 `tinty-current`
+  回退（frappe 单色：双槽同值，黄 `#f9e2af` 保留），不覆写受管源文件。
+  diff 槽位全部**预混为不透明色**（对齐上游生成器 `tint(bg, accent, alpha)` 的做法）：正文 =
   accent 混 base00；行号列底/上下文行 = base01；+/- 行号槽 = accent 混
   base01（上游式微深 gutter）。浓度按 scheme 明暗自适应（base00 加权
   亮度 ≥128 判浅色）：暗色 60%、浅色 15%——浅色 accent 本是为白底设计

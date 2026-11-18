@@ -49,13 +49,15 @@ test_update_environment_keeps_term_vars() {
   [ "$has_tp" = 1 ] || fail 'update-environment is missing TERM_PROGRAM (yazi requirement)'
 }
 
-# prefix+O 契约：ocv 优先、opencode 兜底；都缺则绝不 new-window。
+# prefix+O 契约：ocv-client+真实 ocv 优先、opencode 兜底；都缺则不开窗。
 test_prefix_o_fallback_chain() {
   local conf="$ROOT/home/.tmux.conf"
   grep -q '^bind O run ' "$conf" || \
     fail 'prefix+O must be a guarded run-shell binding'
-  grep -q 'command -v ocv || command -v opencode' "$conf" || \
-    fail 'prefix+O does not resolve ocv-then-opencode fallback'
+  grep -q 'command -v ocv-client' "$conf" && grep -q 'command -v ocv ' "$conf" || \
+    fail 'prefix+O does not require both OCV wrapper and binary'
+  grep -q 'else command -v opencode' "$conf" || \
+    fail 'prefix+O does not fall back to official opencode'
   grep -qF '[ -n "$app" ] && tmux new-window' "$conf" || \
     fail 'prefix+O missing empty-guard: neither binary must open a window'
 }

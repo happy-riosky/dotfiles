@@ -164,7 +164,7 @@ test_opencode_prune() {
   # 碰撞对）与当前 accent 不判 stale
   command -v node >/dev/null 2>&1 || return 0
   node --input-type=module -e '
-import { isStaleThemeFile } from "'"$(pwd)"'/home/.config/opencode/tui-plugins/tinty-theme.js"
+import { isStaleThemeFile } from "'"$(pwd)"'/home/.config/opencode/tui-plugins/tinty-theme/theme.js"
 const base = "tinty-base16-tango"
 const cur = "tinty-base16-tango-a0e.json"
 const stale = (f) => isStaleThemeFile(base, cur, f)
@@ -184,7 +184,7 @@ for (const [f, want, why] of cases) {
     process.exit(1)
   }
 }
-' || fail 'tinty-theme.js prune predicate is wrong'
+' || fail 'tinty theme prune predicate is wrong'
 }
 
 test_opencode_build_theme() {
@@ -192,7 +192,7 @@ test_opencode_build_theme() {
   # 徽标双路径钉黄），accent/markdownEmph 跟 accent 槽，syntaxType 恒 base0a
   command -v node >/dev/null 2>&1 || return 0
   node --input-type=module -e '
-import { buildTheme } from "'"$(pwd)"'/home/.config/opencode/tui-plugins/tinty-theme.js"
+import { buildTheme } from "'"$(pwd)"'/home/.config/opencode/tui-plugins/tinty-theme/theme.js"
 const pal = {}
 for (let i = 0; i < 16; i++) pal["base" + i.toString(16).padStart(2, "0")] = "#" + i.toString(16).padStart(2, "0") + "0000"
 const t = buildTheme(pal, "0e").theme
@@ -210,7 +210,7 @@ eq(t.syntaxType, pal.base0a, "syntaxType must stay native base0a")
 const d = buildTheme(pal).theme
 eq(d.secondary, pal.base0a, "default secondary is base0a")
 eq(d.accent, pal.base0a, "default accent is base0a")
-' || fail 'tinty-theme.js buildTheme accent semantics are wrong'
+' || fail 'tinty theme buildTheme accent semantics are wrong'
 }
 
 test_generate_accent

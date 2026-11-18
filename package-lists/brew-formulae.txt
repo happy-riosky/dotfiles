@@ -1,7 +1,7 @@
 # One Homebrew formula or tap-qualified formula per line.
 ack
 aichat
-anomalyco/tap/opencode
+anomalyco/tap/opencode-v2
 bat
 bc
 browsh-org/browsh/browsh

@@ -116,6 +116,7 @@ command -v eza >/dev/null 2>&1 && alias lt='eza -la --tree --level=4'
 unalias l lsa 2>/dev/null || true
 command -v pbcopy >/dev/null 2>&1 && alias pwp='pwd | pbcopy'
 command -v opencode >/dev/null 2>&1 && alias oc='opencode'
+command -v ocv-client >/dev/null 2>&1 && command -v ocv >/dev/null 2>&1 && alias ocv='ocv-client'
 
 if (( $+functions[history-substring-search-up] )); then
   bindkey -M vicmd 'k' history-substring-search-up

@@ -37,7 +37,7 @@ OpenCode and verify:
 
 ```bash
 opencode debug config | rg -i model
-opencode debug agent build
+opencode debug agents
 ```
 
 ## When to re-run
@@ -47,7 +47,7 @@ restore `~/.opencode/opencode.json` to factory state. `ecc doctor` reporting
 drift on that file is expected.
 
 Warning: `ecc repair` restores the full factory file, which also drops the
-manual merge of the `opencode-models-discovery` plugin entry and any other
+manual merge of the `opencode-models-discovery@2.2.0` plugin entry and any other
 hand edits. Re-merge those first, then re-run `apply.sh`.
 
 ## What apply touches

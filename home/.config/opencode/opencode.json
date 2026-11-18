@@ -1,9 +1,6 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "autoupdate": false,
-  "plugin": [
-    ["opencode-claude-code-bridge@latest", { "mcp": false }]
-  ],
   "permission": {
     "external_directory": {
       "*": "ask",

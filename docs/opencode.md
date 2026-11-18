@@ -1,103 +1,132 @@
-# OpenCode 与 ECC 配置
+# OpenCode v2、OCV 与 ECC 配置
 
-## 核心结论
+## 当前架构
 
-本机同时存在两套全局目录：
+本机运行两个 v2 客户端，但只有官方 server 持有数据：
 
-- `~/.config/opencode`：OpenCode 官方全局配置目录，由 dotfiles 管理。
-- `~/.opencode`：ECC 的 OpenCode home 安装目录，由 ECC 管理。
+| 命令 | 安装渠道 / 入口 | 已验证版本 | 用途 |
+|---|---|---|---|
+| `opencode`（alias `oc`） | `anomalyco/tap/opencode-v2` | `2.3.2` | 官方客户端和后台服务 |
+| `ocv` | alias 到 `ocv-client` | `2.1.4-ocv.4.15` | 连接官方服务的 Vim 客户端 |
+| `command ocv` | `npm i -g @leohenon/ocv@ocv-v2` | 同上 | 原始程序，用于升级和维护 |
 
-`~/.opencode` 虽不是官方全局配置目录，但 OpenCode `1.18.18` 会在读取项目配置后
-继续扫描它，并合并其中的 `opencode.json`、agents、commands 和 plugins。因此，
-ECC 配置会覆盖项目中的同名配置字段、agent 和 command。
+`ocv-client` 是 `home/.local/bin/ocv-client` 提供的启动器：启动或复用官方
+service，读取其密码到 `OPENCODE_PASSWORD`，并将 `OPENCODE_CONFIG_DIR`
+指向同一个官方配置目录，再执行 `ocv --server <url> ...`。密码只通过进程
+环境传递，不写入仓库。
 
-`~/.opencode/opencode.json` 优先级很高，但不是最高优先级。其后仍有
-`OPENCODE_CONFIG_DIR`、`OPENCODE_CONFIG_CONTENT`、活动 Console 组织配置、系统
-受管配置和插件 `config()` hook。
+因此会话、凭据、provider、权限、agents、后台任务和 server 插件都以官方
+OpenCode 为唯一数据源。**不直接共享 SQLite 文件，也不运行第二个 OCV
+server。** OCV 只保留 Vim 和本地 TUI 设置。
 
-## 本机目录
+OCV 的 npm `latest` 仍可能指向 v1，升级必须使用 `ocv-v2`。两个 Homebrew
+formula `opencode` 与 `opencode-v2` 都安装同名二进制，不能同时链接。
+
+## 配置目录
 
 | 路径 | 用途 | 管理方 |
-| --- | --- | --- |
-| `~/.config/opencode/opencode.json` | Provider、模型定义、权限等个人默认值 | dotfiles |
-| `~/.config/opencode/tui.json` | TUI 设置 | dotfiles |
-| `~/.config/opencode/themes/*.json` | 自定义主题；`catppuccin-frappe-yellow` 为 frappe 单色主题（dark/light 双槽同值，黄 accent `#f9e2af` 保留），由 `tui.json` 指定作为无 tinty 时的回退（见 `docs/theming.md`） | dotfiles |
-| `~/.config/opencode/tui-plugins/` | TUI 插件：tinty-theme 在 `tui.json` 的 `plugin` 数组声明加载（TUI 插件必须列在 tui.json，无目录自动发现）；插件管理器经命令面板打开（`ctrl+p` → `Plugins`，无默认键），`shift+i` 仅是对话框内安装键，注册状态在 `~/.local/state/opencode/plugin-meta.json`（CLI 只有 `opencode plugin <module>` 安装，无卸载，残留条目可手删） | dotfiles |
-| `~/.config/opencode/themes/tinty-*.json` | tinty-theme 插件按当前 scheme×accent 生成的运行时主题（名如 `tinty-<system>-<slug>-a<accent>`，每组合一个），不入库 | 本机 |
-| `~/.config/opencode/agents/`、`commands/` | 链到 `~/.agents/personal-harness`（另一体系） | personal-harness |
-| `~/.config/opencode/plugins/`、`package*.json`、`node_modules/`、`lsp-install-decisions.json`、各 `*.bak*` | 本机插件与运行时产物，不入库 | 本机 |
-| `~/.opencode/` | ECC agents、commands、skills、plugins 和安装状态 | ECC |
-| `~/.opencode/opencode.json` | ECC 顶层配置和 agent 配置 | ECC |
-| `manual/opencode-overrides/` | ECC 模型覆写规则与工具 | dotfiles |
+|---|---|---|
+| `~/.config/opencode/opencode.json` | provider、模型、权限和 agent 默认值 | dotfiles |
+| `~/.config/opencode/cli.json` | 两端共享的主题、keybinds、TUI 插件及 OCV Vim 扩展 | dotfiles |
+| `~/.config/opencode/AGENTS.md` | 全局指令 | dotfiles |
+| `~/.config/opencode/agents/`、`commands/`、`skills/` | personal-harness 与 Claude skills | 本机 |
+| `~/.config/opencode/plugins/` | 官方 server 插件，包括通知和本机 Otty | dotfiles + 本机 |
+| `~/.config/opencode/tui-plugins/tinty-theme/` | 共享 v2 TUI tinty 插件 | dotfiles |
+| `~/.config/opencode/themes/` | 受管回退主题和运行时生成主题 | dotfiles + 本机 |
+| `~/.opencode/` | ECC agents、commands、skills、配置和安装状态 | ECC |
 
-`~/.config/opencode` 以 leaf link 指向本仓库的 `home/.config/opencode`；
-修改会直接进入 Git。`~/.opencode` 是本机真实目录，不由本仓库链接或清理。
+两个配置目录都是本机目录，仓库以 leaf link 管理其中文件。两端只保留这一份 `cli.json`。官方 v2 忽略不认识的 OCV 字段，OCV 则读取
+`vim`、`vim_modal_input`、`vim_system_clipboard_register` 和 `vim.normal`。
+原 `~/.config/ocv/` 已移入私有升级备份，不再是活动配置目录，也未用目录
+symlink 替代。
 
-## 注意事项
+当前共享 `cli.json` 设置 `tabs.mode: "off"`，关闭两端的顶部会话标签栏；
+`/sessions` 和 `oi` 不受影响。
 
-- OpenCode TUI 退出时可能原子重写 `tui.json`，同样会把链接变回真实文件；
-  `scripts/doctor` 会报告该漂移。
+## 数据与服务
 
-运行时状态不在以上配置中：
+活动数据仅使用：
 
-- 数据库、session、日志：`~/.local/share/opencode/`
-- 最近模型：`~/.local/state/opencode/model.json`
+- `~/.local/share/opencode/`、`~/.local/state/opencode/`、
+  `~/.cache/opencode/`。
+- 数据库 `~/.local/share/opencode/opencode.db`。
+- 官方 background service 及其统一认证。
 
-## 实际加载流程
+OCV 自己的 `~/.local/{share,state}/ocv/`、`~/.cache/ocv/` 和
+`opencode-ocv.db` 仅作为迁移回滚数据保留，不参与日常使用。旧
+`~/.config/ocv/`（包括 service 配置）也已归档。重构后已停用 OCV service：
 
-OpenCode 深合并各配置源；冲突时后加载者覆盖前者。按本机版本的实际执行顺序
-概括如下（弱 → 强）：
+```bash
+ocv service stop
+ocv service set disabled true
+```
 
-1. 远程组织配置
-2. `~/.config/opencode/opencode.json`
-3. `OPENCODE_CONFIG` 指定的文件
-4. 从项目根到当前目录逐级加载的 `opencode.json`、`opencode.jsonc`
-5. `~/.config/opencode` 中的 agents、commands、plugins 等组件
-6. 项目内沿途 `.opencode` 中的配置和组件
-7. `~/.opencode` 中的配置和组件
-8. `OPENCODE_CONFIG_DIR` 中的配置和组件
-9. `OPENCODE_CONFIG_CONTENT`
-10. 活动 Console 组织配置（如有）
-11. 系统受管配置和 macOS MDM 配置
+`ocv-client` 的维护旁路使 `ocv --version`、`ocv upgrade`、`ocv service` 等
+命令直接操作原始 OCV，而不会启动官方数据服务。其他命令默认连接官方服务。
 
-插件加载后还可通过 `config()` hook 修改最终配置；这不属于文件加载顺序。
+版本不同时 OCV 会明确输出 warning，例如官方 server 2.3.2 与 OCV client
+2.1.4。这是有意保留的兼容性提示，不应通过屏蔽 stderr 隐藏。
 
-这里最关键的是第 7 步。源码在完成项目配置和项目 `.opencode` 扫描后，显式将
-`$HOME/.opencode` 加入目录列表，并读取其中的 `opencode.json` 和
-`opencode.jsonc`。所以：
+## v2 配置变化
 
-- 项目 `model` 不能覆盖 ECC 中同名的顶层 `model`。
-- 项目同名 agent、command 会被 ECC 版本覆盖。
-- 相同 npm plugin 身份以后加载者为准；不同路径的本地 plugin 可能同时运行。
-- 排查“项目配置为何不生效”时，必须检查 `~/.opencode`。
+- CLI 设置从 `tui.json` 迁到 `cli.json`，官方 schema 为
+  `https://opencode.ai/v2/cli.json`。
+- 主题配置是 `theme: { name, mode }`；keybind 使用点号名称，例如
+  `input.newline`、`session.pin.toggle`。
+- 本仓库保留 `tui.json` 仅用于 v1 回滚，v2 不读取它。
+- `opencode.json` 中 v1 风格 `provider`、`agent` 和字符串模型字段仍会被
+  v2 规范化，因此 ECC 原始文件可继续由 `ocor` 安全修改。
+- `opencode debug config` 显示配置来源及规范化结果；`debug agents` 替代
+  v1 的 `debug agent build`。
 
-官方文档只把这类来源统称为“.opencode 目录”，没有单独说明 home 下
-`~/.opencode` 的位置；以上细分来自 OpenCode `1.18.18` 源码。升级 OpenCode 后
-若行为变化，应重新核对源码。
+实测官方 v2 仍读取 `~/.opencode/opencode.json` 和其中的 agents、commands、
+skills。ECC 配置后加载，数组字段可能整体替换而非拼接；因此本仓库 server
+插件优先使用目录发现，不依赖跨配置文件的 `plugins` 数组合并。
 
-## 修改原则
+## 插件
 
-- Provider、`baseURL`、模型定义和全局权限改
-  `~/.config/opencode/opencode.json`。
-- TUI 设置改 `~/.config/opencode/tui.json`。TUI 主题用
-  `catppuccin-frappe-yellow`（tinty 在场时由 tinty-theme 插件接管，accent
-  随 `theme accent` 切换、`secondary` 恒 scheme 黄，见 `docs/theming.md`；
-  无 tinty 时为 frappe 单色回退）。
-- agent 徽标色：`agent.*.color` 支持 hex 或 theme 键引用（本机 build=
-  "secondary"、plan="primary"）。dev 起改 hex-only、引用被静默丢弃：届时
-  build 仍经 categorical 恒黄，plan 落 categorical[1] 跟 accent（已知漂移）。
-- 项目专属设置优先放项目 `opencode.json` 或 `.opencode/`。避免与 ECC 定义同名的
-  叶子字段、agent 或 command；确需覆盖时，检查 `~/.opencode`。
-- 不手工长期维护 `~/.opencode/opencode.json` 的模型字段；使用下节的 `ocor`。
-- ECC 的其他手工改动会被 `ecc repair` 或更新覆盖，必须另行记录和恢复。
+### 官方 server：通知、Otty 与模型发现
+
+`plugins/notify/index.js` 使用 `@opencode/plugin` 的 `Plugin.define`、
+`ctx.event.subscribe` 和 v2 `event.data`，处理回合结束、权限询问和 question
+工具。受管 `plugins/notify.js -> notify/index.js` 是官方自动发现入口：v2 的
+目录安全校验会拒绝“真实目录中逃逸到仓库的 leaf symlink”，文件入口则不受
+该目录 containment 限制。
+
+本机 Otty shim 同样使用 v2 事件订阅。它们含应用安装路径，只保留在
+`~/.config/opencode/plugins/`，不进入公开仓库。
+
+ECC 的 `opencode-models-discovery` 固定为 `2.2.0`，由官方 2.3.2 server
+执行。先前为 OCV 2.1.4 server 添加的静态 Kimi provider 补丁已删除；统一
+server 后不再需要，凭据也不再向 OCV 单独导入。
+
+### 本地 TUI：tinty
+
+两端通过同一个 `cli.json` 声明共享插件：
+
+```json
+"plugins": ["./tui-plugins/tinty-theme"]
+```
+
+插件每 3 秒读取 tinty scheme/accent，更新 `OPENCODE_CONFIG_DIR` 指向的
+`themes/tinty-current.json`；未设置该变量时才按客户端产品名选择默认目录。v2 监听主题文件并热加载，不再使用 v1 的
+`theme.install/set`。无 tinty 时复制 `catppuccin-frappe-yellow` 作为运行时
+回退，不覆写受管文件。详见 `docs/theming.md`。
+
+### 暂不兼容的 v1 插件
+
+- `opencode-claude-code-bridge@0.2.1` 只有 v1 API，已从自动加载配置移除。
+  Claude 原生 skills 目录仍由 v2 发现，但 bridge 的插件捆绑 skill symlink
+  和斜杠 shim 不再刷新；有兼容版本后再恢复。
+- ECC 的 `ecc-hooks.ts` 仍是 v1 API。本机将入口改名为
+  `~/.opencode/plugins/ecc-hooks.v1-disabled`，避免启动时报插件失败；
+  agents/commands/skills 不受影响。ECC 更新或 repair 可能恢复它。
 
 ## ECC 模型覆写
 
-ECC 默认在 `~/.opencode/opencode.json` 中固定 `anthropic/*` 模型。由于该文件
-晚于项目配置加载，必须直接覆写 ECC 文件中的模型字段。仓库提供的 `ocor` 会原位
-修改该文件，不增加软链接或额外运行时配置层。
-
-首次安装快捷命令并应用规则：
+ECC 原始 `~/.opencode/opencode.json` 固定 provider/model 字符串，且晚于共享
+全局配置加载。`ocor` 只原位修改其中的 `model`、`small_model` 和
+`agent.*.model`，官方 v2 server 启动时再规范化。
 
 ```bash
 cd ~/dotfiles
@@ -111,94 +140,68 @@ ocor models
 
 规则保存在 `manual/opencode-overrides/overrides.json`：
 
-- `set` 设置顶层 `model` 和所有 ECC agent 的默认模型。
+- `set` 设置顶层模型和 ECC agents 的通配默认模型。
 - `set-small` 单独设置 `small_model`。
 - `set-agent` 设置单个 agent，优先于通配规则。
-- 工具只修改 `model`、`small_model` 和 `agent.*.model`。
 
-`ecc repair`、`ecc auto-update` 或重装 ECC 后需要重新运行 `ocor`。
-`ecc repair` 会恢复整份 ECC 配置，手工加入的 plugin 等字段也会丢失；先恢复这些
-字段，再应用模型覆写。`ecc doctor` 对该文件报告 drift 属预期。
+`ecc repair`、`ecc auto-update` 或重装 ECC 后需重新合并模型发现插件版本、
+按需重新禁用 v1 hook，再运行 `ocor`。`ecc doctor` 对模型文件报告 drift
+属预期。
 
-检查是否仍有 ECC 默认模型：
+## 会话选择与验证
 
-```bash
-rg -i anthropic ~/.opencode/opencode.json
-```
-
-`gpt-5.6-sol` 使用 Responses API，Provider 模型定义需要指定 OpenAI SDK：
-
-```json
-"gpt-5.6-sol": {
-  "name": "gpt-5.6-sol",
-  "provider": { "npm": "@ai-sdk/openai" },
-  "options": { "store": false }
-}
-```
-
-## Claude Code bridge 插件
-
-npm 插件 [`opencode-claude-code-bridge@latest`](https://github.com/EmilioEsposito/opencode-claude-code-bridge)
-声明于 `~/.config/opencode/opencode.json` 顶层 `plugin` 数组，OpenCode 启动时
-自动安装、每次重启拉最新版；与 `tui.json` 的 `plugin` 数组按官方语义合并，
-不互覆盖。声明在 dotfiles 管理的文件里，`ecc repair` 不会动它。
-
-作用（每次 OpenCode 启动时重读 Claude 侧配置）：
-
-- 导入 Claude Code MCP：`~/.claude.json` 的 `mcpServers`、项目 `.mcp.json`
-  （尊重 `enabledMcpjsonServers` 白名单）、Claude 插件捆绑 MCP。同名冲突时
-  `opencode.json` 显式条目胜出；`{ "mcp": false }` 选项可整体关闭 MCP 导入
-  （skill 桥接保留）。
-- Claude 插件捆绑 skills symlink 到 `~/.config/opencode/skills/<name>`；
-  skill 文件内容编辑即时可见，结构变更需重启。
-- TUI `/skill` 斜杠命令：为所有发现根（`~/.config/opencode/skills`、
-  `~/.claude/skills`、`~/.agents/skills`）注入 `source: "command"` shim，
-  `/lark-doc` 等可在斜杠面板补全（Desktop 客户端原生渲染，自动跳过；用户
-  自有 command 与内置命令永不被覆盖；纯 config hook 注入，不落盘）。
-
-尚不支持（v1）：插件捆绑 agents、hooks。调试：
-`OPENCODE_CLAUDE_CODE_BRIDGE_DEBUG=1` 启动查看发现与注入日志。
-
-权限注意：skill 三个发现根都需在 `opencode.json` 的
-`permission.external_directory` 显式 allow（`~/.agents/skills/**`、
-`~/.claude/skills/**`、`~/.opencode/skills/**`），否则从该根加载的 skill
-被 agent 读取时会命中 `"*": "ask"` 触发授权弹窗。
-
-## 验证与排查
-
-OpenCode 启动时加载配置，不会热更新。修改后完全退出，重新启动并新建会话。
-
-查看最终配置和 agent：
+`oi` 始终从官方 `api session.list` 分页查询同一数据源：
 
 ```bash
+oi                 # 用 OCV Vim 客户端打开
+oi ocv             # 同上
+oi opencode        # 用官方 TUI 打开
+```
+
+tmux `prefix+O` 同样优先 `ocv-client`，真实 OCV 或 wrapper 缺失时回退官方
+`opencode`。所有入口共享相同 session ID 和历史。
+
+常用检查：
+
+```bash
+opencode --version
+ocv --version
+opencode service status
+opencode debug paths
 opencode debug config
-opencode debug agent build
+opencode debug agents
+opencode plugin list
+opencode auth list
+ocv-client models
 ```
 
-查找所有可能的模型覆盖：
+`ocv-client debug paths` 的 config 应指向官方配置目录；会话数据源以官方
+`opencode debug paths` 和 server URL 为准。不要再对原始 OCV 运行 service
+查询来确认日常状态，因为这可能重建已归档的 OCV service 配置。
+
+修改官方 server 配置后执行 `opencode reload`，必要时
+`opencode service restart`。修改 OCV 的 `cli.json` 后完全重启 OCV 客户端。
+实际请求和 TUI 启动都应验证，不能只看 `--version`。
+
+升级前的私有备份位于 `~/.local/state/dotfiles-backups/opencode-v2-*`，
+包含配置、状态和一致性 SQLite 备份；不得提交到仓库。
+
+## 回滚
+
+保留 OCV 数据库期间，可撤销 `ocv-client` 入口改动，从私有备份恢复旧
+`~/.config/ocv/`（含 service 配置），再运行：
 
 ```bash
-rg -n 'model|config\.model' ~/.config/opencode ~/.opencode .opencode 2>/dev/null
-env | rg '^OPENCODE_(CONFIG|CONFIG_DIR|CONFIG_CONTENT)='
+ocv service set disabled false
+ocv service start
 ```
 
-查看实际调用的模型：
-
-```bash
-rg 'stream providerID=' ~/.local/share/opencode/log/opencode.log | tail
-```
-
-若配置正确但模型仍不符，还要检查当前会话保存的模型、agent 自身的 `model` 和
-`~/.local/state/opencode/model.json`。agent 显式模型优先于顶层默认模型；已有会话
-也可能继续使用原模型。
+恢复前先在当前官方 server 导出需要保留的新会话；不要在两个 server 间直接
+复制正在使用的数据库。
 
 ## 核对依据
 
-- [官方配置优先级](https://opencode.ai/docs/config/#precedence-order)
-- [OpenCode `1.18.18` `config.ts`](https://github.com/anomalyco/opencode/blob/v1.18.18/packages/opencode/src/config/config.ts)
-- [OpenCode `1.18.18` `paths.ts`](https://github.com/anomalyco/opencode/blob/v1.18.18/packages/opencode/src/config/paths.ts)
-- [官方 agents 文档](https://opencode.ai/docs/agents/)
-- [`.opencode/opencode.json` 作为配置源的讨论](https://github.com/anomalyco/opencode/issues/18953)
-- [配置加载优先级讨论](https://github.com/anomalyco/opencode/issues/28177)
-- [Agent 固定模型覆盖讨论](https://github.com/anomalyco/opencode/issues/39319)
-- [旧会话沿用模型讨论](https://github.com/anomalyco/opencode/issues/26351)
+- [OpenCode v2 CLI 插件](https://opencode.ai/docs/cli/plugins/)
+- [OpenCode v2 插件迁移](https://opencode.ai/docs/build/plugins/migrate-v1/)
+- [OpenCode Vim](https://github.com/leohenon/opencode-vim)
+- [opencode-models-discovery](https://github.com/yuhp/opencode-models-discovery)

@@ -16,6 +16,57 @@ assert_silent() {
   [[ ! -s "$stderr" ]] || fail "$name wrote stderr"
 }
 
+test_ocv_client() {
+  local bin="$TMP_ROOT/ocv-client-bin"
+  mkdir -p "$bin"
+  printf '%s\n' \
+    '#!/usr/bin/env bash' \
+    'printf "%s\\n" "$*" > "$TEST_OCV_ARGS"' \
+    'printf "%s\\n" "${OPENCODE_PASSWORD:-}" > "$TEST_OCV_PASSWORD"' \
+    'printf "%s\\n" "${OPENCODE_CONFIG_DIR:-}" > "$TEST_OCV_CONFIG"' \
+    > "$bin/ocv"
+  printf '%s\n' \
+    '#!/usr/bin/env bash' \
+    'printf "%s\\n" "$*" >> "$TEST_OPENCODE_CALLS"' \
+    'case "$*" in' \
+    '  "service start") printf "%s\\n" "http://127.0.0.1:4096" ;;' \
+    '  "service get password") printf "%s\\n" "test-secret" ;;' \
+    'esac' \
+    > "$bin/opencode"
+  chmod +x "$bin/ocv" "$bin/opencode"
+
+  local env_args=(
+    "PATH=$bin:/usr/bin:/bin"
+    "TEST_OCV_ARGS=$TMP_ROOT/ocv.args"
+    "TEST_OCV_PASSWORD=$TMP_ROOT/ocv.password"
+    "TEST_OCV_CONFIG=$TMP_ROOT/ocv.config"
+    "TEST_OPENCODE_CALLS=$TMP_ROOT/opencode.calls"
+  )
+  env "${env_args[@]}" bash "$ROOT/home/.local/bin/ocv-client" --session ses_1 || \
+    fail 'ocv-client failed to enter the shared server'
+  [ "$(command cat "$TMP_ROOT/ocv.args")" = '--server http://127.0.0.1:4096 --session ses_1' ] || \
+    fail 'ocv-client did not forward --server and session arguments'
+  [ "$(command cat "$TMP_ROOT/ocv.password")" = test-secret ] || \
+    fail 'ocv-client did not inject the official service password'
+  [ "$(command cat "$TMP_ROOT/ocv.config")" = "$HOME/.config/opencode" ] || \
+    fail 'ocv-client did not share the official client config'
+  grep -qx 'service start' "$TMP_ROOT/opencode.calls" || fail 'ocv-client did not start official service'
+  grep -qx 'service get password' "$TMP_ROOT/opencode.calls" || fail 'ocv-client did not read service password'
+
+  : > "$TMP_ROOT/opencode.calls"
+  env "${env_args[@]}" bash "$ROOT/home/.local/bin/ocv-client" --version || \
+    fail 'ocv-client maintenance bypass failed'
+  [ "$(command cat "$TMP_ROOT/ocv.args")" = --version ] || \
+    fail 'ocv-client --version contacted the wrong command'
+  [ ! -s "$TMP_ROOT/opencode.calls" ] || fail 'ocv-client --version started the data server'
+
+  mkdir -p "$TMP_ROOT/ocv-client-missing"
+  if PATH="$TMP_ROOT/ocv-client-missing:/usr/bin:/bin" \
+    bash "$ROOT/home/.local/bin/ocv-client" >/dev/null 2>&1; then
+    fail 'ocv-client succeeded without required binaries'
+  fi
+}
+
 test_public_paths() {
   if grep -REn '/Users/riosky|/home/riosky|/mnt/c|127\.0\.0\.1:7897|/Library/PostgreSQL' \
     "$ROOT/home/.zshenv" "$ROOT/home/.zprofile" "$ROOT/home/.zshrc" \
@@ -411,4 +462,5 @@ test_conda_darwin_zsh_only
 test_tinty_nvim_guard
 test_theme_accent
 test_yazi_restart_wrapper
+test_ocv_client
 printf 'shell integration tests passed\n'

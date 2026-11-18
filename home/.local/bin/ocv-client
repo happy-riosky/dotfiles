@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+fail() {
+  printf 'ocv-client: %s\n' "$1" >&2
+  exit 1
+}
+
+command -v opencode >/dev/null 2>&1 || fail 'opencode is required'
+raw_ocv="$(command -v ocv)" || fail 'ocv is not installed'
+[ -n "$raw_ocv" ] || fail 'ocv is not installed'
+
+# Maintenance commands must not start or depend on the official data server.
+case "${1:-}" in
+  --help|-h|--version|-v|upgrade|update|service|uninstall|import-v1-settings|completions)
+    exec "$raw_ocv" "$@"
+    ;;
+esac
+
+server="$(opencode service start)" || fail 'cannot start the official OpenCode service'
+case "$server" in
+  http://*|https://*) ;;
+  *) fail 'official OpenCode service returned an invalid URL' ;;
+esac
+
+if [ -z "${OPENCODE_PASSWORD:-}" ]; then
+  OPENCODE_PASSWORD="$(opencode service get password)" || fail 'cannot read the official service password'
+  export OPENCODE_PASSWORD
+fi
+
+OPENCODE_CONFIG_DIR="${OPENCODE_CONFIG_DIR:-$HOME/.config/opencode}"
+export OPENCODE_CONFIG_DIR
+
+exec "$raw_ocv" --server "$server" "$@"
