@@ -5,6 +5,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+HERDR_HOOK="$ROOT/home/.config/tinted-theming/tinty/hooks/herdr-app.sh"
 TMP_ROOT="$(mktemp -d)"
 trap 'rm -rf "$TMP_ROOT"' EXIT
 
@@ -158,6 +159,202 @@ test_tmux_hook_accent() {
   [ ! -e "$out" ] || fail 'tmux hook: wrote output without tinty env'
 }
 
+test_herdr_wiring() {
+  local config="$ROOT/home/.config/tinted-theming/tinty/config.toml"
+  local kitty_hook
+
+  [ -f "$HERDR_HOOK" ] || fail 'Herdr GUI hook is missing'
+  awk '
+    /^hooks = \[/ { in_hooks = 1; next }
+    in_hooks && /^\]/ { exit }
+    in_hooks && /bash .*hooks\// { last = $0 }
+    END { if (last !~ /hooks\/herdr-app\.sh/) exit 1 }
+  ' "$config" || fail 'Herdr GUI hook must be the last global tinty hook'
+  kitty_hook="$(awk '
+    /^name = "kitty"$/ { in_kitty = 1 }
+    in_kitty && /^hook = / { print; exit }
+  ' "$config")"
+  [ -n "$kitty_hook" ] || fail 'test setup: kitty hook not found'
+  if printf '%s\n' "$kitty_hook" | grep -qi 'herdr'; then
+    fail 'kitty item must not reference Herdr'
+  fi
+  if grep -Eiq 'SIGWINCH|pgrep|pkill|kill|herdr-core|app\.theme|server[[:space:]]+(reload|restart|stop)|(^|[^[:alnum:]_])(hc|ps)([^[:alnum:]_]|$)' "$HERDR_HOOK"; then
+    fail 'Herdr GUI hook contains process, theme-selection, or Core control'
+  fi
+}
+
+make_herdr_env() {
+  local line slot r g b
+  HERDR_ENV=("TINTY_SCHEME_ID=base16-fake-scheme")
+  for line in \
+    '00 100000' '01 110000' '02 120000' '03 130000' '04 140000' \
+    '05 150000' '06 160000' '07 170000' '08 180000' '09 190000' \
+    '0A 20000a' '0B 210000' '0C 220000' '0D 230000' '0E 24000e' '0F 250000'
+  do
+    slot="${line%% *}"
+    r=$((16#${line:3:2})) g=$((16#${line:5:2})) b=$((16#${line:7:2}))
+    HERDR_ENV+=("TINTY_SCHEME_PALETTE_BASE${slot}_RGB_R=$r" \
+      "TINTY_SCHEME_PALETTE_BASE${slot}_RGB_G=$g" \
+      "TINTY_SCHEME_PALETTE_BASE${slot}_RGB_B=$b")
+  done
+  [ "${#HERDR_ENV[@]}" -eq 49 ] || fail 'Herdr test: env construction incomplete'
+}
+
+run_herdr_hook() {
+  local app_home="$1"
+  shift
+  HERDR_STATUS=0
+  env -i PATH='/usr/bin:/bin' HOME="$TMP_ROOT/herdr-user-home" \
+    HERDR_APP_HOME="$app_home" XDG_CONFIG_HOME="$TMP_ROOT/herdr-xdg-config" \
+    "$@" bash "$HERDR_HOOK" >"$TMP_ROOT/herdr.stdout" 2>"$TMP_ROOT/herdr.stderr" || \
+    HERDR_STATUS=$?
+}
+
+assert_herdr_silent_success() {
+  [ "$HERDR_STATUS" -eq 0 ] || fail 'Herdr GUI hook exited nonzero'
+  [ ! -s "$TMP_ROOT/herdr.stdout" ] || fail 'Herdr GUI hook wrote stdout'
+  [ ! -s "$TMP_ROOT/herdr.stderr" ] || fail 'Herdr GUI hook wrote stderr'
+}
+
+assert_only_herdr_theme() {
+  local entries
+  entries="$(find "$1/themes" -mindepth 1 -maxdepth 1 -print)"
+  [ "$entries" = "$1/themes/tinty.json" ] || \
+    fail 'Herdr GUI hook left temporary or per-scheme theme files'
+}
+
+test_herdr_render_and_idempotence() {
+  local app="$TMP_ROOT/herdr-render" first="$TMP_ROOT/herdr-first.json"
+  local i
+  mkdir -p "$app" "$TMP_ROOT/herdr-xdg-config/tinted-theming/tinty"
+  printf '0E\n' > "$TMP_ROOT/herdr-xdg-config/tinted-theming/tinty/accent-slot"
+  make_herdr_env
+
+  run_herdr_hook "$app" "${HERDR_ENV[@]}"
+  assert_herdr_silent_success
+  [ -f "$app/themes/tinty.json" ] && [ ! -L "$app/themes/tinty.json" ] || \
+    fail 'Herdr GUI hook did not create a regular fixed-name theme'
+  python3 - "$app/themes/tinty.json" <<'PY' || fail 'Herdr GUI theme JSON or slot mapping is invalid'
+import json
+import re
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as f:
+    theme = json.load(f)
+assert set(theme) == {"background", "foreground", "selection", "cursor", "ansi", "colors"}
+assert set(theme["colors"]) == {"accent"}
+assert len(theme["ansi"]) == 16
+colors = [theme[k] for k in ("background", "foreground", "selection", "cursor")]
+colors += theme["ansi"] + [theme["colors"]["accent"]]
+assert all(re.fullmatch(r"#[0-9a-fA-F]{6}", c) for c in colors)
+p = {
+    "00": "#100000", "02": "#120000", "03": "#130000",
+    "05": "#150000", "07": "#170000", "08": "#180000",
+    "0A": "#20000a", "0B": "#210000", "0C": "#220000",
+    "0D": "#230000", "0E": "#24000e",
+}
+assert theme["background"] == p["00"]
+assert theme["foreground"] == p["05"]
+assert theme["selection"] == p["02"]
+assert theme["cursor"] == p["05"]
+assert theme["colors"]["accent"] == p["0A"], "accent must ignore accent-slot"
+expected_ansi = [
+    p["00"], p["08"], p["0B"], p["0A"], p["0D"], p["0E"], p["0C"], p["05"],
+    p["03"], p["08"], p["0B"], p["0A"], p["0D"], p["0E"], p["0C"], p["07"],
+]
+assert theme["ansi"] == expected_ansi
+PY
+  assert_only_herdr_theme "$app"
+  cp "$app/themes/tinty.json" "$first"
+  run_herdr_hook "$app" "${HERDR_ENV[@]}"
+  assert_herdr_silent_success
+  cmp -s "$first" "$app/themes/tinty.json" || fail 'Herdr GUI theme is not idempotent'
+
+  for i in "${!HERDR_ENV[@]}"; do
+    case "${HERDR_ENV[$i]}" in
+      TINTY_SCHEME_ID=*) HERDR_ENV[$i]='TINTY_SCHEME_ID=base24-fake-scheme' ;;
+      TINTY_SCHEME_PALETTE_BASE0A_RGB_R=*) HERDR_ENV[$i]='TINTY_SCHEME_PALETTE_BASE0A_RGB_R=47' ;;
+      TINTY_SCHEME_PALETTE_BASE0A_RGB_G=*) HERDR_ENV[$i]='TINTY_SCHEME_PALETTE_BASE0A_RGB_G=255' ;;
+    esac
+  done
+  run_herdr_hook "$app" "${HERDR_ENV[@]}"
+  assert_herdr_silent_success
+  ! cmp -s "$first" "$app/themes/tinty.json" || fail 'Herdr GUI theme did not follow new palette env'
+  python3 - "$app/themes/tinty.json" <<'PY' || fail 'Herdr GUI fixed accent did not update from base0A'
+import json
+import sys
+with open(sys.argv[1], encoding="utf-8") as f:
+    theme = json.load(f)
+assert theme["colors"]["accent"] == "#2fff0a"
+assert theme["ansi"][3] == "#2fff0a"
+assert theme["ansi"][11] == "#2fff0a"
+PY
+  assert_only_herdr_theme "$app"
+}
+
+test_herdr_degradation_preserves_theme() {
+  local missing="$TMP_ROOT/herdr-missing" app="$TMP_ROOT/herdr-degraded"
+  local old="$TMP_ROOT/herdr-old.json" i
+  make_herdr_env
+  run_herdr_hook "$missing" "${HERDR_ENV[@]}"
+  assert_herdr_silent_success
+  [ ! -e "$missing" ] || fail 'Herdr GUI hook created a missing app home'
+
+  mkdir -p "$app/themes"
+  printf 'previous complete theme\n' > "$app/themes/tinty.json"
+  cp "$app/themes/tinty.json" "$old"
+  run_herdr_hook "$app" 'TINTY_SCHEME_ID=base16-fake-scheme'
+  assert_herdr_silent_success
+  cmp -s "$old" "$app/themes/tinty.json" || fail 'Herdr GUI hook replaced theme with incomplete env'
+  run_herdr_hook "$app" "${HERDR_ENV[@]:1}"
+  assert_herdr_silent_success
+  cmp -s "$old" "$app/themes/tinty.json" || fail 'Herdr GUI hook replaced theme without scheme id'
+
+  for i in "${!HERDR_ENV[@]}"; do
+    case "${HERDR_ENV[$i]}" in
+      TINTY_SCHEME_PALETTE_BASE0A_RGB_R=*) HERDR_ENV[$i]='TINTY_SCHEME_PALETTE_BASE0A_RGB_R=256' ;;
+    esac
+  done
+  run_herdr_hook "$app" "${HERDR_ENV[@]}"
+  assert_herdr_silent_success
+  cmp -s "$old" "$app/themes/tinty.json" || fail 'Herdr GUI hook replaced theme with invalid RGB'
+  assert_only_herdr_theme "$app"
+}
+
+test_herdr_atomic_failure() {
+  local app="$TMP_ROOT/herdr-unwritable" old="$TMP_ROOT/herdr-unwritable-old.json"
+  make_herdr_env
+  mkdir -p "$app/themes"
+  printf 'previous complete theme\n' > "$app/themes/tinty.json"
+  cp "$app/themes/tinty.json" "$old"
+  chmod 555 "$app/themes"
+  run_herdr_hook "$app" "${HERDR_ENV[@]}"
+  chmod 755 "$app/themes"
+  cmp -s "$old" "$app/themes/tinty.json" || fail 'Herdr GUI write failure truncated the old theme'
+  assert_only_herdr_theme "$app"
+}
+
+test_herdr_preserves_user_config() {
+  local app="$TMP_ROOT/herdr-user-config" snapshot="$TMP_ROOT/herdr-user-snapshot"
+  make_herdr_env
+  mkdir -p "$app/layouts/.state" "$app/themes" "$snapshot/layouts/.state" "$snapshot/themes"
+  printf '{"theme":"paper"}\n' > "$app/settings.json"
+  printf '{"theme":{"dark":"graphite"}}\n' > "$app/layouts/.state/main.json"
+  printf '{"background":"#010203"}\n' > "$app/themes/other.json"
+  cp "$app/settings.json" "$snapshot/settings.json"
+  cp "$app/layouts/.state/main.json" "$snapshot/layouts/.state/main.json"
+  cp "$app/themes/other.json" "$snapshot/themes/other.json"
+
+  run_herdr_hook "$app" "${HERDR_ENV[@]}"
+  assert_herdr_silent_success
+  cmp -s "$snapshot/settings.json" "$app/settings.json" || fail 'Herdr GUI hook changed settings.json'
+  cmp -s "$snapshot/layouts/.state/main.json" "$app/layouts/.state/main.json" || \
+    fail 'Herdr GUI hook changed layout state'
+  cmp -s "$snapshot/themes/other.json" "$app/themes/other.json" || \
+    fail 'Herdr GUI hook changed an unrelated theme'
+  [ ! -e "$app/settings.error" ] || fail 'Herdr GUI hook created settings.error'
+}
+
 test_opencode_prune() {
   # tinty-theme.js 的 stale 主题文件判定：legacy 名与同 scheme 其他 accent
   # 判 stale；同前缀延伸的 scheme（tango vs tango-adapted，上游真实存在的
@@ -213,6 +410,11 @@ eq(d.accent, pal.base0a, "default accent is base0a")
 ' || fail 'tinty theme buildTheme accent semantics are wrong'
 }
 
+test_herdr_wiring
+test_herdr_render_and_idempotence
+test_herdr_degradation_preserves_theme
+test_herdr_atomic_failure
+test_herdr_preserves_user_config
 test_generate_accent
 test_tmux_hook_accent
 test_opencode_prune
