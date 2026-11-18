@@ -1,7 +1,7 @@
 # Tinty 主题管理（tinted-theming）
 
 [tinty](https://github.com/tinted-theming/tinty) 统一管理 base16/base24 配色，
-一条命令同时切换 kitty、zsh（含 fzf）、tmux、nvim/vim、git-delta 的主题；
+一条命令同时切换 kitty、Herdr GUI、zsh（含 fzf）、tmux、nvim/vim、git-delta 的主题；
 opencode/ocv 由 v2 TUI 插件跟随，lazygit/yazi/glow/gh-dash 经
 `scripts/tinty/generate` 与启动器跟随。
 
@@ -11,6 +11,7 @@ opencode/ocv 由 v2 TUI 插件跟随，lazygit/yazi/glow/gh-dash 经
 |---|---|
 | `home/.config/tinted-theming/tinty/config.toml` | 受管 leaf link（本仓库） |
 | `home/.config/tinted-theming/tinty/hooks/{delta,tmux,otty}.sh` | 受管（tinty hooks：按 apply 的 scheme 渲染 delta 样式 hex / tmux-power 状态栏配色 / otty 用户主题） |
+| `home/.config/tinted-theming/tinty/hooks/herdr-app.sh` | 受管（最后一个 tinty 全局 hook：原子渲染 Herdr GUI 原生主题） |
 | `~/.config/tinted-theming/tinty/accent-slot` | accent 锚点槽位（机器本地，`theme accent` 写入；tinty 不读写此目录，故不受 apply 清理影响），**不入库** |
 | `home/.tmux/scripts/tmux-power.tmux`、`home/.tmux/scripts/uptime.sh` | 受管（vendored wfxr/tmux-power @ d69c4d7，MIT，许可见 `docs/third-party/tmux-power-MIT.md` / uptime 段纯文本发射器） |
 | `home/.config/lazygit/{config,frappe,latte-theme}.yml` | 受管（lazygit 基础+overlay） |
@@ -23,6 +24,7 @@ opencode/ocv 由 v2 TUI 插件跟随，lazygit/yazi/glow/gh-dash 经
 | `platforms/darwin/home/.config/git/config` | 受管（delta pager + 主题 include，仅 macOS） |
 | `home/.config/kitty/kitty.conf` 末尾 `include current-theme.conf` | 受管配置引用运行时文件 |
 | `~/.config/kitty/current-theme.conf` | tinty hook 生成，**不入库** |
+| `~/.config/herdr-app/themes/tinty.json` | `hooks/herdr-app.sh` 生成的固定名 Herdr GUI 主题，GUI 文件监听热更新，**不入库** |
 | `~/.local/share/tinted-theming/tinty/delta-scheme-colors.gitconfig` | `hooks/delta.sh` 渲染的 delta 样式（受管 git config include），**不入库** |
 | `~/.local/share/tinted-theming/tinty/tmux-power-colors.conf` | `hooks/tmux.sh` 渲染的 tmux-power 色槽（`.tmux.conf` 启动 source），**不入库** |
 | `~/.config/otty/themes/tinty-<scheme>.ottytheme` | `hooks/otty.sh` 渲染的 Otty 用户主题（每 scheme 一个，旧 scheme 自动清理），**不入库** |
@@ -39,7 +41,7 @@ tinty apply base16-catppuccin-frappe
 
 | 命令 | 作用 |
 |---|---|
-| `tinty apply <scheme>` / `tinty cycle` | 切换 / 在 ring 中轮换（默认 frappe(深) ↔ latte(浅)）；kitty/tmux 热更新，nvim/vim 聚焦时跟随 |
+| `tinty apply <scheme>` / `tinty cycle` | 切换 / 在 ring 中轮换（默认 frappe(深) ↔ latte(浅)）；kitty/tmux/Herdr GUI 热更新，nvim/vim 聚焦时跟随 |
 | `tinty list` / `tinty info <scheme>` / `tinty gallery` | 列出 400+ scheme / 查配色明细 / 浏览器预览可直接 Apply |
 | `theme` | fzf 挑选并应用（`aliases.sh` 提供，需 tinty+fzf） |
 | `theme accent [槽位]` | 查看 / 切换 accent 锚点槽位（见下节，需 tinty） |
@@ -78,8 +80,8 @@ opencode accent、yazi 选中标记）的单一真源是
 - **刻意不跟**（catppuccin 语义黄，scheme 原生）：nvim/vim base16 语法
   高亮、glow 内联码/类名、gh-dash warning、yazi 文件图标/perm_read/
   title_warn、终端 16 色调色板（zsh/fzf/kitty/bat/otty 走 scheme 的
-  ANSI 色，与锚点无关）、opencode `secondary` 键（build 徽标等标识面，
-  见 opencode 节）。
+  ANSI 色，与锚点无关）、Herdr GUI `colors.accent`（恒 base0A，见下文）、
+  opencode `secondary` 键（build 徽标等标识面，见 opencode 节）。
 - **无 tinty 兜底保持黄**：`.tmux.conf` `#e5c890`、lightline 常量、
   lazygit `frappe.yml`、opencode `catppuccin-frappe-yellow` 均不读
   accent-slot。
@@ -270,6 +272,47 @@ opencode accent、yazi 选中标记）的单一真源是
 - **bat**：有 tinty 时 alias `bat --theme=base16-256`（跟随终端 16 色
   调色板）；`fr` 预览里显式 `--theme` 仍优先生效。
 
+## Herdr GUI（herdr-app）
+
+这里接的是 `~/Applications/Herdr.app` 的 **GUI 原生主题**，不是 Herdr TUI，
+也不读取 kitty、Ghostty 或宿主终端 ANSI。`tinty apply/cycle/init` 先完成
+items 与 delta/otty/tmux 全局 hooks，最后运行 `hooks/herdr-app.sh`：读取 tinty
+注入的 `TINTY_SCHEME_PALETTE_BASE<XX>_RGB_{R,G,B}`，在
+`${HERDR_APP_HOME:-~/.config/herdr-app}/themes/` 内写临时文件并原子 rename
+为固定名 `tinty.json`。运行中的 GUI 通过原生文件监听重读同名主题，约一秒内
+更新终端 ANSI、sidebar、tabs、边框和状态色；GUI 未运行时只更新文件，下一次
+启动读取，绝不自动启动应用。app home 或 tinty env 缺失、RGB 非法时静默保留
+旧文件，无 tinty 时不生成静态兜底。
+
+主题只含 GUI 接受的字段，槽位固定如下（base16/base24 共用 base00..base0F）：
+
+| JSON 字段 | tinty 槽位 |
+|---|---|
+| `background` / `foreground` / `selection` / `cursor` | base00 / base05 / base02 / base05 |
+| `colors.accent` | base0A（黄，**不跟随 `accent-slot`**） |
+| `ansi[0..7]` | base00、08、0B、0A、0D、0E、0C、05 |
+| `ansi[8..15]` | base03、08、0B、0A、0D、0E、0C、07 |
+
+Herdr 从背景自动派生 `chrome`、`canvas`、`surface`、`border` 等面板色；这里
+只覆盖 accent，不另写面板 hex。未显式覆盖的 agent 状态色由 GUI 从 ANSI 派生：
+working=yellow、blocked=red、done=blue，idle/unknown 为派生灰色，故也随 scheme
+变化。
+
+首次部署并生成文件后，需由用户在 Settings → Look 主动选择一次 `tinty`，或执行：
+
+```bash
+herdr-app do app.theme '{"name":"tinty"}'
+```
+
+hook 本身**绝不执行主题选择**。选择按当前 layout 持久化，优先级为主题选择
+→ layout 自带外观 → `settings.json` 默认值；切到未选过 tinty 的 layout 时可能
+看到其自带主题，需要时在该 layout 再主动选一次。不要直接编辑内置 layout/mod
+或 `layouts/.state/`，dotfiles 也不合并、重写 `settings.json`。用户在 GUI 内另选
+graphite/paper 等主题后，后续 apply 仍只更新磁盘上的 `tinty.json`，不会强制切回。
+
+主题切换不重启 Herdr 窗口、`herdr-core` 或已有 terminal/agent，也不调用 `hc`；
+GUI 与 Core 的进程和 terminal 内容均不属于这条配色链路。
+
 ## 服务器 / Termux
 
 未装 tinty 时所有接线静默降级，兜底为**单一 frappe 观感**：kitty/tmux 的
@@ -289,6 +332,11 @@ tinty config --data-dir-path  # 运行时目录；ls 查看生成的主题文件
 ```
 
 - 改 `config.toml` 不生效 → 先 `tinty sync`。
+- Herdr GUI 没变色 → 先查 `herdr-app status` 的主题/settings 错误；从未启用时
+  主动执行一次 `herdr-app do app.theme '{"name":"tinty"}'`。仅某个 layout 不变时
+  检查该 layout 的主题选择（选择按 layout 保存）；GUI 关闭时 apply 只更新文件，
+  不打开窗口，属预期。GUI 内已另选其他主题时也不会被 tinty 强制切回；重新选择
+  `tinty` 即读取最新文件。
 - 主题连环闪变/被切回旧 scheme → 启动已只 source 磁盘产物；检查是否有
   东西在并发跑 `tinty init/apply`。
 - kitty 没变色/光标与 tab bar 停在旧 scheme → set-colors 未走通：冷启动

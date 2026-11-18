@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # tinty 接线测试：scripts/tinty/generate 的 accent 槽位渲染与回归基线、
-# hooks/tmux.sh 的 accent 槽位动态取色。全部使用临时 XDG 目录与伪造
-# scheme 调色板，不触碰本机 tinty 数据。
+# hooks/tmux.sh 的 accent 槽位动态取色、hooks/herdr-app.sh 的固定主题渲染
+# 与原子写边界。全部使用临时 XDG 目录与伪造 scheme 调色板，不触碰本机
+# tinty 数据。
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
