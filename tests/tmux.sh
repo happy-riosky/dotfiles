@@ -62,6 +62,32 @@ test_prefix_o_fallback_chain() {
     fail 'prefix+O missing empty-guard: neither binary must open a window'
 }
 
+# V2 OCV titles use "OCV | ..." while official OpenCode uses "OC | ...".
+# Both must take the session-title branch instead of falling back to node.
+test_opencode_v2_session_title() {
+  local conf="$ROOT/home/.tmux.conf"
+  grep -qF '#{m:OC* | *,#{pane_title}}' "$conf" || \
+    fail 'automatic-rename-format must recognize both OC and OCV session titles'
+}
+
+# tmux strips backslashes while defining and expanding is_page. A path prefix
+# relying on \S\/ therefore disappears; use a backslash-free prefix so a V2
+# binary reported by ps as /full/path/to/opencode still receives PgUp.
+test_opencode_v2_page_keys() {
+  local conf="$ROOT/home/.tmux.conf" page_re expanded_re comm
+  page_re="$(sed -n '/^is_page=/,/^bind -n PPage/ {
+    s/^  grep -iqE '\''\(.*\)'\''"$/\1/p
+  }' "$conf")"
+  [ -n "$page_re" ] || fail 'could not extract is_page regex'
+  expanded_re="$(printf '%s\n' "$page_re" | sed 's/\\//g')"
+  for comm in \
+    'S+   /Users/test/.nvm/opencode/bin/opencode' \
+    'S+   /Users/test/.cache/ocv/bin/.ocv'; do
+    printf '%s\n' "$comm" | grep -qE "$expanded_re" || \
+      fail "is_page loses OpenCode after tmux expansion: $comm"
+  done
+}
+
 # prefix+. 换号契约：dense 编号下 stock 裸 move-window 必报 index in use，
 # 被占号必须 park 到 :999 再 -b 插入落位；空缺号才直接 move。占位符必须
 # %1——command-prompt 只替换首个 %%（man 语义），%1 才全替换；模板多处
@@ -293,6 +319,8 @@ test_no_percent_before_hash_expansion
 test_server_path_fix_precedes_tpm
 test_update_environment_keeps_term_vars
 test_prefix_o_fallback_chain
+test_opencode_v2_session_title
+test_opencode_v2_page_keys
 test_palette_binding
 test_floating_pane_bindings
 test_palette_neovim_extraction
