@@ -109,11 +109,11 @@ test_prefix_dot_renumber_binding() {
     fail 'prefix+. occupied branch must park at :999 then insert with -b'
 }
 
-# prefix+C-k 命令面板契约：经受管 palette.sh 启动，GH_REPO 注入嵌套
-# 会话（gd 显式 repo 上下文），收尾必须 destroy-unattached（防 prefix+d
-# 泄漏游离会话）。tmux >= 3.8 双绑定：modal floating pane（new-pane -O）
-# 传 --direct 直接 exec 应用（无嵌套会话）；display-popup 绑定保留为
-# <3.8 平台 fallback。
+# prefix+C-k 命令面板契约：经受管 palette.sh 启动；gh-dash 在选定仓库 cwd
+# 交给 gd 原生解析 remote，yazi/lazygit 同享 recentrepos；收尾必须
+# destroy-unattached（防 prefix+d 泄漏游离会话）。tmux >= 3.8 双绑定：非模态
+# floating pane 传 --direct 直接 exec 应用（无嵌套会话）；display-popup
+# 绑定保留为 <3.8 平台 fallback。
 test_palette_binding() {
   local conf="$ROOT/home/.tmux.conf" script="$ROOT/home/.tmux/scripts/palette.sh"
   grep -q '^bind C-k display-popup' "$conf" || \
@@ -122,20 +122,26 @@ test_palette_binding() {
     fail 'prefix+C-k 3.8+ floating pane binding missing'
   grep -qF "~/.tmux/scripts/palette.sh" "$conf" || \
     fail 'prefix+C-k must launch the managed palette script'
-  grep -qF 'new-session -e "GH_REPO=$repo" gd' "$script" || \
-    fail 'palette.sh must inject GH_REPO into the nested session'
+  grep -qF 'new-session -c "$repo" gd' "$script" || \
+    fail 'palette.sh gh-dash branch must launch gd at the selected repo'
   grep -qF 'new-session -c "$repo" -e "LG_CONFIG_FILE=$cfg" lazygit' "$script" || \
     fail 'palette.sh lazygit branch must launch lazygit at the selected repo with LG_CONFIG_FILE'
+  grep -qF 'new-session -c "$repo" yazi' "$script" || \
+    fail 'palette.sh yazi branch must launch yazi at the selected repo'
   grep -qF 'new-session -c "$proj" nvim .' "$script" || \
     fail 'palette.sh neovim branch must launch nvim at the selected project'
   grep -qF 'set destroy-unattached on' "$script" || \
     fail 'palette.sh must end in a destroy-unattached nested session'
-  grep -qF 'exec env GH_REPO="$repo" gd' "$script" || \
-    fail 'palette.sh --direct must exec gd with GH_REPO in the environment'
+  grep -qF 'exec gd' "$script" || \
+    fail 'palette.sh --direct must exec gd at the selected repo'
   grep -qF 'exec env LG_CONFIG_FILE="$cfg" lazygit' "$script" || \
     fail 'palette.sh --direct must exec lazygit with LG_CONFIG_FILE'
+  grep -qF 'exec yazi' "$script" || \
+    fail 'palette.sh --direct must exec yazi at the selected repo'
   grep -qF 'exec nvim .' "$script" || \
     fail 'palette.sh --direct must exec nvim at the selected project'
+  ! grep -q 'GH_REPO' "$script" || \
+    fail 'palette.sh gh-dash branch must use cwd remote detection, not GH_REPO'
   [ "$(grep -c 'fzf .*--cycle' "$script")" = 2 ] || \
     fail 'palette.sh both fzf levels must wrap from first to last with arrowUp'
 }
@@ -226,9 +232,8 @@ test_palette_mru_direct() {
   local tmp hist selection first second fzf_calls
   tmp="$(mktemp -d)"
   hist="$tmp/state/tmux/palette.tsv"
-  mkdir -p "$tmp/home/.config/gh-dash" "$tmp/home/.config/lazygit" \
+  mkdir -p "$tmp/home/.config/lazygit" \
     "$tmp/home/.local/share/nvim/project_nvim" "$tmp/bin"
-  printf 'owner/repo\n' > "$tmp/home/.config/gh-dash/favorite-repos.txt"
   printf 'recentrepos:\n    - %s\n    - %s\n' "$ROOT" "$ROOT/home" \
     > "$tmp/home/.config/lazygit/state.yml"
   printf '[{"path":"%s"},{"path":"%s"}]' "$ROOT" "$ROOT/home" \
@@ -252,7 +257,10 @@ fi
 printf '%s\n' "\$in" | tail -1
 EOF
   printf '#!/usr/bin/env bash\nprintf "%%s\n" "$@" > "%s/tmux.args"\n' "$tmp" > "$tmp/bin/tmux"
-  chmod +x "$tmp/bin/fzf" "$tmp/bin/tmux"
+  printf '#!/usr/bin/env bash\npwd > "%s/yazi.cwd"\n' "$tmp" > "$tmp/bin/yazi"
+  printf '#!/usr/bin/env bash\npwd > "%s/gd.cwd"; env | grep -q "^GH_REPO=" && : > "%s/gd.env" || true\n' \
+    "$tmp" "$tmp" > "$tmp/bin/gd"
+  chmod +x "$tmp/bin/fzf" "$tmp/bin/tmux" "$tmp/bin/yazi" "$tmp/bin/gd"
 
   selection="neovim:$ROOT/home"
   HOME="$tmp/home" XDG_STATE_HOME="$tmp/state" CONFIG_DIR="$tmp/home/.config/lazygit" PATH="$tmp/bin:$PATH" \
@@ -275,6 +283,8 @@ EOF
   second="$(awk -F '\t' 'NR == 2 {print $1}' "$tmp/menu")"
   [ "$first" = "lazygit:$ROOT" ] || fail 'palette most recent target is not first'
   [ "$second" = "neovim:$ROOT/home" ] || fail 'palette MRU order is not preserved'
+  grep -q "^gh-dash:$ROOT"$'\t' "$tmp/menu" || fail 'palette gh-dash did not reuse lazygit repos'
+  grep -q "^yazi:$ROOT"$'\t' "$tmp/menu" || fail 'palette yazi did not reuse lazygit repos'
   cmp -s "$hist" "$tmp/history.before" || fail 'palette cancel modified history'
 
   fzf_calls="$(cat "$tmp/fzf.count")"
@@ -284,6 +294,14 @@ EOF
     fail 'palette command entry must open its second fzf'
   [ "$(head -1 "$hist" | cut -f1)" = "neovim:$ROOT/home" ] || \
     fail 'palette second-level selection was not promoted in history'
+
+  HOME="$tmp/home" XDG_STATE_HOME="$tmp/state" CONFIG_DIR="$tmp/home/.config/lazygit" PATH="$tmp/bin:$PATH" \
+    FZF_SELECTION="yazi:$ROOT/home" bash "$ROOT/home/.tmux/scripts/palette.sh" --direct
+  [ "$(cat "$tmp/yazi.cwd")" = "$ROOT/home" ] || fail 'palette --direct yazi cwd wrong'
+  HOME="$tmp/home" XDG_STATE_HOME="$tmp/state" CONFIG_DIR="$tmp/home/.config/lazygit" PATH="$tmp/bin:$PATH" \
+    FZF_SELECTION="gh-dash:$ROOT/home" bash "$ROOT/home/.tmux/scripts/palette.sh" --direct
+  [ "$(cat "$tmp/gd.cwd")" = "$ROOT/home" ] || fail 'palette --direct gh-dash cwd wrong'
+  [ ! -e "$tmp/gd.env" ] || fail 'palette gh-dash must not inject GH_REPO'
   rm -rf "$tmp"
 }
 
