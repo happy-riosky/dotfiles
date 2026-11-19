@@ -68,11 +68,10 @@ install                        # 入口：./install {full|server|termux}
 ## Neovim
 
 当前基于 Kickstart 的配置位于 `home/.config/nvim/`，含自定义 Diffview 映射与
-插件 revision lockfile。版本要求、链接与插件更新见
+插件 revision lockfile。插件更新和维护注意事项见
 [Neovim 指南](docs/neovim.md)。
 
 ## macOS 应用配置
 
-应用配置路径、Preferences 恢复/导出、Amethyst、AeroSpace、Hammerspoon、
-Mouseless（含配置修改后的重启要求）、Docker Desktop 与 TCC 权限见
-[macOS 指南](docs/macos.md)。
+Preferences 管理边界与 Amethyst、AeroSpace、Hammerspoon、Mouseless、
+Docker Desktop、TCC 的外部应用限制见 [macOS 指南](docs/macos.md)。

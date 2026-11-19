@@ -123,7 +123,7 @@ command -v bat >/dev/null 2>&1 && command -v tinty >/dev/null 2>&1 && \
 # theme：fzf 挑选 scheme 应用（zsh 侧 tinty 为包装函数，apply 后调色板即时
 # 生效）；`theme current` 查看当前 scheme 与 accent；`theme accent [槽位]`
 # 查看/切换 accent 锚点（单一真源 <tinty-config>/tinty/accent-slot，缺省
-# 0A 黄；影响面与机制见 docs/theming.md「accent 槽位」）。槽位接受别名
+# 0A 黄；设计边界见 docs/theming.md）。槽位接受别名
 # （red/orange/yellow/green/cyan/blue/magenta/brown）或 0A/base0E。
 command -v tinty >/dev/null 2>&1 && theme() {
 	local tinty_cfg="${XDG_CONFIG_HOME:-$HOME/.config}/tinted-theming/tinty"
@@ -193,7 +193,7 @@ command -v tinty >/dev/null 2>&1 && theme() {
 		bash "$DOTFILES_ROOT/scripts/tinty/generate" >/dev/null 2>&1 || \
 			printf 'theme accent: tinty/generate 刷新失败，沿用上次生成的主题\n' >&2
 	fi
-	printf 'accent -> %s（tmux 即时；lazygit/glow/gh-dash/yazi 下次启动刷新；opencode ≤3s 跟随；vim 聚焦时跟随）\n' "$slot"
+	printf 'accent -> %s（tmux 即时；lazygit/glow/gh-dash/yazi 下次启动刷新；opencode 后台跟随；vim 聚焦时跟随）\n' "$slot"
 }
 # mpu：往 ~/Music 加了文件后手动触发 MPD 库扫描（macOS 无 inotify，
 # mpd.conf 的 auto_update 不生效，rmpc update 走 MPD update 命令）

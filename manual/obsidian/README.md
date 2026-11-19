@@ -30,7 +30,8 @@ link/unlink/doctor 管理，因此由脚本自建软链（拒绝覆盖已有 `~/
 | `obs choose` | 打开 Obsidian Vault Manager |
 | `obs version` | 官方 CLI 版本 |
 
-官方 CLI 与 URI 的完整用法手册见 [`docs/obsidian.md`](../../docs/obsidian.md)。
+官方 CLI 与 URI 的完整用法见 [Obsidian CLI](https://obsidian.md/help/cli) 与
+[Obsidian URI](https://help.obsidian.md/Extending+Obsidian/Obsidian+URI)。
 
 ## 设计要点
 
