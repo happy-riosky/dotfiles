@@ -1,6 +1,4 @@
-# Overlay for launching inside a GitHub repo (gd wrapper):
-# merges on top of the global config and hides the repo column,
-# since smartFilteringAtLaunch scopes all sections to that repo.
+# smartFilteringAtLaunch scopes all sections to the current repo.
 defaults:
   layout:
     prs:

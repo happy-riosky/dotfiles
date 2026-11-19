@@ -1,10 +1,6 @@
 #!/usr/bin/env bash
-# Restore macOS symbolic hotkeys + Rectangle from platforms/darwin/managed/hotkeys/
-# into REAL preference files (never mackup symlinks). Run manually or from setup.
-#
-# Usage: scripts/hotkeys-restore.sh [--yes] [--backup-dir DIR]
-#   --yes          Skip confirmation prompt
-#   --backup-dir   Override default backup location
+# Restore macOS symbolic hotkeys + Rectangle into REAL preference files
+# (never mackup symlinks).
 set -euo pipefail
 
 DOTFILES="${DOTFILES:-$HOME/dotfiles}"

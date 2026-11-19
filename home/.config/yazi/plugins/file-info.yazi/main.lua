@@ -125,7 +125,7 @@ local function wrap_value(s, limit)
 
 		local cut
 		if #bnds > 0 then
-			local pick = bnds[#bnds] -- greedy: largest fitting boundary
+			local pick = bnds[#bnds]
 			for k = #bnds - 1, 1, -1 do
 				if total - bnds[k].width >= math.floor(limit / 2) then
 					pick = bnds[k]

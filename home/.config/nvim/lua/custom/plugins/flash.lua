@@ -1,9 +1,5 @@
 -- Flash jump motions (vim-easymotion successor)
 -- https://github.com/folke/flash.nvim
--- s: jump by search; <leader>f: Treesitter node select;
--- <leader>h/j/k/l: word-start/line-start jumps like easymotion's b/j/k/w,
--- labeled hop-style with two lowercase letters: the first picks the group,
--- the second jumps.
 
 vim.pack.add { 'https://github.com/folke/flash.nvim' }
 

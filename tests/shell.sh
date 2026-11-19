@@ -250,7 +250,6 @@ test_tinty_nvim_guard() {
     fail 'zsh startup failed without nvim'
   grep -q '^probe1:/nonexistent-tty-nvim-guard$' "$probe" && fail 'tinty source guard activated outside nvim terminal'
 
-  # dotfiles_tinty：NVIM 下非交互子命令 stdin 屏蔽；apply 后新 *.sh 走守卫 source
   : > "$probe"
   : > "$tinty_out"
   HOME="$home" PATH="$bin:/usr/bin:/bin" DOTFILES_ROOT="$ROOT" \
@@ -340,10 +339,6 @@ test_yazi_restart_wrapper() {
 }
 
 test_theme_accent() {
-  # theme 函数：无参 = fzf 挑 scheme 应用（alias→函数转换回归）；
-  # theme current = 查看当前 scheme 与 accent；theme accent <槽位> = 写
-  # accent-slot（config 目录）→ 重 apply 当前 scheme → 刷 generate；
-  # 非法槽位/子命令 usage 退出 2
   local bin="$TMP_ROOT/theme-bin" fake_root="$TMP_ROOT/theme-fake-root"
   local out="$TMP_ROOT/theme-tinty.out" gen="$TMP_ROOT/theme-gen.log"
   local xdg="$TMP_ROOT/theme-xdg" rc
@@ -373,7 +368,6 @@ EOF
       DOTFILES_TEST_ALIASES="$ROOT/scripts/shell/aliases.sh" \
       DOTFILES_TEST_THEME_TINTY_OUT="$out" DOTFILES_TEST_THEME_GEN="$gen")
 
-    # theme accent blue：写 0D、查 current、重 apply、跑 generate
     : > "$out"; : > "$gen"
     rc="$(env "${common[@]}" /bin/$shell "${flags[@]}" -c \
       'source "$DOTFILES_TEST_ALIASES"; theme accent blue; printf "RC:%s\n" "$?"')" || \
@@ -388,7 +382,6 @@ EOF
     [ "$(grep -c '^generate$' "$gen")" = 1 ] || \
       fail "theme accent did not run generate ($shell)"
 
-    # theme accent 0e / base0f：大小写与 base 前缀归一
     env "${common[@]}" /bin/$shell "${flags[@]}" -c \
       'source "$DOTFILES_TEST_ALIASES"; theme accent 0e' >/dev/null || \
       fail "theme accent 0e failed in $shell"
@@ -400,7 +393,6 @@ EOF
     [ "$(command cat -- "$xdg-$shell/tinted-theming/tinty/accent-slot")" = "0F" ] || \
       fail "theme accent base0f did not normalize to 0F ($shell)"
 
-    # theme accent（无参）：显示当前槽位
     rc="$(env "${common[@]}" /bin/$shell "${flags[@]}" -c \
       'source "$DOTFILES_TEST_ALIASES"; theme accent; printf "RC:%s\n" "$?"')" || \
       fail "theme accent status failed to run in $shell"
@@ -408,7 +400,6 @@ EOF
     [[ "$rc" == *'accent: 0F (brown)'* ]] || \
       fail "theme accent status wrong output ($shell): $rc"
 
-    # theme current：显示 scheme 与 accent
     rc="$(env "${common[@]}" /bin/$shell "${flags[@]}" -c \
       'source "$DOTFILES_TEST_ALIASES"; theme current; printf "RC:%s\n" "$?"')" || \
       fail "theme current failed to run in $shell"
@@ -422,7 +413,6 @@ EOF
       fail "theme current extra args failed to run in $shell"
     [[ "$rc" == 'RC:2' ]] || fail "theme current extra args rc != 2 ($shell): $rc"
 
-    # 非法槽位 / 未知子命令 / 多余参数：usage 退出 2 且不写文件不调 tinty
     : > "$out"
     rc="$(env "${common[@]}" /bin/$shell "${flags[@]}" -c \
       'source "$DOTFILES_TEST_ALIASES"; theme accent bogus >/dev/null 2>&1; printf "RC:%s\n" "$?"')" || \
@@ -440,7 +430,7 @@ EOF
       fail "theme accent extra args failed to run in $shell"
     [[ "$rc" == 'RC:2' ]] || fail "theme accent extra args rc != 2 ($shell): $rc"
 
-    # theme（无参）：fzf 挑选 scheme 后 tinty apply（alias→函数转换回归）
+    # alias→函数转换回归。
     : > "$out"
     rc="$(env "${common[@]}" /bin/$shell "${flags[@]}" -c \
       'source "$DOTFILES_TEST_ALIASES"; theme; printf "RC:%s\n" "$?"')" || \

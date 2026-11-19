@@ -32,19 +32,16 @@ test_zvm_fix() {
   local home="$TMP_ROOT/zvm-fix-home" custom out
   mkdir -p "$home/.oh-my-zsh/custom"
 
-  # unsupported platform is rejected
   if HOME="$home" DOTFILES_ROOT="$ROOT" DOTFILES_PLATFORM=darwin \
     "$ROOT/scripts/termux-zvm-fix" >/dev/null 2>&1; then
     fail 'termux-zvm-fix ran on a non-Termux platform'
   fi
 
-  # dry-run has no side effects
   HOME="$home" DOTFILES_ROOT="$ROOT" DOTFILES_PLATFORM=termux \
     "$ROOT/scripts/termux-zvm-fix" --dry-run >/dev/null
   [[ ! -e "$home/.oh-my-zsh/custom/zz-zvm-termux.zsh" ]] || \
     fail 'termux-zvm-fix dry-run wrote the patch file'
 
-  # apply creates the patch and reports idempotency
   HOME="$home" DOTFILES_ROOT="$ROOT" DOTFILES_PLATFORM=termux \
     "$ROOT/scripts/termux-zvm-fix" >/dev/null
   out="$(HOME="$home" DOTFILES_ROOT="$ROOT" DOTFILES_PLATFORM=termux \

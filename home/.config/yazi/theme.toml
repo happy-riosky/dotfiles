@@ -1,4 +1,4 @@
-# Yazi 主题：跟随 tinty。启动前由 scripts/tinty-yazi-flavor 按当前 scheme
+# Yazi 主题：跟随 tinty。启动前由 scripts/tinty/generate 按当前 scheme
 # 生成 ~/.config/yazi/flavors/tinty-{dark,light}.yazi/（运行时产物，两份
 # 同内容，dark/light 双指以复刻原始结构并使明暗探测无关化），y() 包装负责
 # 刷新；yazi 无 theme 热重载，切 scheme 后重新打开即可。

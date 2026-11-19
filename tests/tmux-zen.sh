@@ -10,14 +10,8 @@ fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 # 除焦点标记。旧逗号格式无此文本，剥除为空操作，跨版本可移植。
 norm_layout() { printf '%s' "$1" | sed -e 's/"a":true,//g' -e 's/"l":[01],//g'; }
 
-# zen.sh 契约测试（自 tests/tmux.sh 拆出）：隔离 server（-L zentest-$$，
-# 不碰真实会话）驱动 on/off/retheme 全周期——居中几何、无缝着色与全局隔
-# 离、主题热切换重染、残留自愈、rebalance、多 pane 整组居中（park/fold
-# back/列内新建/精确还原/park 恢复）、主 pane 进程退出自动拆除、窄窗拒
-# 绝、容错拆除，以及两项清场不变量：kill-window 绕过 off 后 retheme 全量路径兜
-# 底卸载钩子/缓存；off 后在途 retheme（以 force 模拟）不得复活缓存。焦
-# 点类钩子无附着客户端不触发（zen.sh 头部注释同款限制），只断言装配不断
-# 言行为。需 tmux 运行时，缺失时跳过。
+# 使用隔离 server，不得触碰真实会话。焦点类钩子无附着客户端不触发，
+# 只断言装配不断言行为。需 tmux 运行时，缺失时跳过。
 test_zen_lifecycle() {
   command -v tmux >/dev/null 2>&1 || { printf 'skip: tmux not found\n'; return 0; }
   local zsock="zentest-$$" ZEN="$ROOT/home/.tmux/scripts/zen.sh"
@@ -32,7 +26,6 @@ test_zen_lifecycle() {
   main=$(s list-panes -t 0 -F '#{pane_id}' | head -n1)
   win=$(s display-message -pt "$main" '#{window_id}')
 
-  # on：几何 + 着色 + 钩子装配 + 全局隔离
   z on "$win" || fail 'zen: on'
   [ "$(s list-panes -t "$win" -F '#{pane_id}' | grep -c .)" = 3 ] || fail 'zen: 3 panes'
   [ "$(s display-message -pt "$main" '#{pane_width}')" = 120 ] || fail 'zen: width pinned'
@@ -80,7 +73,6 @@ test_zen_lifecycle() {
   [ "$(s show -w -v -t "$resid" pane-border-style)" = 'fg=#123456,bg=#123456' ] || fail 'zen: heal false positive on user styles'
   s kill-window -t "$resid"
 
-  # rebalance：窗口变宽后仍居中（window-resized 钩子驱动）
   s resize-window -t "$win" -x 240
   sleep 0.8
   [ "$(s display-message -pt "$main" '#{pane_width}')" = 120 ] || fail 'zen: rebalance keeps main width'
@@ -88,7 +80,7 @@ test_zen_lifecycle() {
   rw=$(s display-message -pt "$right" '#{pane_width}')
   [ "$lw" = 59 ] && [ "$rw" = 59 ] || fail 'zen: rebalance symmetric 59/59'
 
-  # off：还原 + 清场（等待在途 retheme 进程收敛）
+  # 等待在途 retheme 进程收敛。
   z off "$main" || fail 'zen: off'
   sleep 0.8
   [ "$(s list-panes -t "$win" -F '#{pane_id}' | grep -c .)" = 1 ] || fail 'zen: off pane count'
@@ -108,9 +100,8 @@ test_zen_lifecycle() {
   v=$(s show -g -v @zen-painted-bg 2>/dev/null || true)
   [ -z "$v" ] || fail 'zen: retheme resurrects cache after off'
 
-  # 多 pane 整组居中：park → 单 pane zen → fold back
   tail_p=$(s split-window -h -t "$main" -l 60 -P -F '#{pane_id}' 'tail -f /dev/null')
-  s resize-window -t "$win" -x 200  # 单 pane rebalance 测试留了 240，归位
+  s resize-window -t "$win" -x 200
   pre_layout=$(s display-message -pt "$main" '#{window_layout}')
   pre_order=$(s list-panes -t "$win" -F '#{pane_id}' | tr '\n' ' ')
   nwin_pre=$(s list-windows -F '#{window_id}' | grep -c .)
@@ -133,12 +124,10 @@ test_zen_lifecycle() {
   [ "$(s list-windows -F '#{window_id}' | grep -c .)" = "$nwin_pre" ] || fail 'zen: park window cleaned up'
   v=$(s show -w -v -t "$win" @zen-park 2>/dev/null || true)
   [ -z "$v" ] || fail 'zen: multi on clears @zen-park handle'
-  # zen 期间新建 pane 落在列内
   extra=$(s split-window -h -t "$main" -l 30 -P -F '#{pane_id}' 'tail -f /dev/null')
   el=$(s display-message -pt "$extra" '#{pane_left}')
   [ "$el" -ge 40 ] || fail "zen: split during zen inside column (left=$el)"
   s kill-pane -t "$extra"
-  # 多 pane rebalance：窗口变宽后整组仍居中
   s resize-window -t "$win" -x 240
   sleep 0.8
   lw=$(s display-message -pt "$left" '#{pane_width}')
@@ -190,7 +179,6 @@ test_zen_lifecycle() {
     fail 'zen: quit teardown removed global retheme hook'
   fi
   s kill-window -t "$qwin"
-  # 单 pane 变体：退出后窗口随最后 pane 原生关闭
   q2=$(s new-window -d -n q1 -P -F '#{window_id}' 'sleep 100')
   qm=$(s display-message -pt "$q2" -F '#{pane_id}')
   z on "$qm" || fail 'zen: single quit on'
@@ -199,7 +187,6 @@ test_zen_lifecycle() {
   n=$(s list-panes -t "$q2" -F '#{pane_id}' 2>/dev/null | grep -c . || true)
   [ "$n" = 0 ] || fail "zen: single quit closes window (left $n panes)"
 
-  # 窄窗拒绝
   s resize-window -t "$win" -x 100
   z on "$main"
   v=$(s show -w -v -t "$win" @zen-active 2>/dev/null || true)

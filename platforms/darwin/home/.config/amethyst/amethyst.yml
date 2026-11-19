@@ -6,7 +6,6 @@ mod2:
   - shift
 
 floating:
-  # Browsers
   - com.apple.Safari
   - com.google.Chrome
   - com.microsoft.edgemac
@@ -19,7 +18,6 @@ floating:
   - com.vivaldi.Vivaldi
   - com.kagi.kagimacOS
 
-  # Terminal emulators
   - com.apple.Terminal
   - com.googlecode.iterm2
   - net.kovidgoyal.kitty
@@ -28,7 +26,6 @@ floating:
   - org.wezfurlong.wezterm
   - org.alacritty
 
-  # Other applications
   - md.obsidian
   - com.apple.finder
 

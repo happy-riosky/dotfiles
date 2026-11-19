@@ -1,14 +1,5 @@
 #!/usr/bin/env bash
-# swatches.sh — 在 truecolor 终端预览 Catppuccin 调色盘（色块 + 名称 + hex）
-# 用法: swatches.sh [--table|--col] [frappe|latte|macchiato|mocha]
-#   --table  对比表格：每个 flavor 一列，颜色为行（默认）
-#   --col    单列排版：flavor 依次整块输出，每行 1 色
-# 缺省 flavor 时显示全部（官方顺序 Latte → Frappé → Macchiato → Mocha）。
-# 颜色命名与排序参考 https://catppuccin.com/palette ：
-#   强调色在前: Rosewater → Flamingo → Pink → Mauve → Red → Maroon → Peach →
-#               Yellow → Green → Teal → Sky → Sapphire → Blue → Lavender
-#   底色在后:   Text → Subtext 1 → Subtext 0 → Overlay 2 → Overlay 1 → Overlay 0 →
-#               Surface 2 → Surface 1 → Surface 0 → Base → Mantle → Crust
+# 颜色命名与排序参考 https://catppuccin.com/palette
 set -euo pipefail
 
 MODE=table
@@ -41,7 +32,7 @@ title_of() {
   esac
 }
 
-hex_of() { # $1=flavor $2=索引
+hex_of() {
   case "$1" in
     frappe)    echo "${FRAPPE[$2]}" ;;
     latte)     echo "${LATTE[$2]}" ;;
@@ -50,23 +41,23 @@ hex_of() { # $1=flavor $2=索引
   esac
 }
 
-rgb() { # $1=hex → "r g b"
+rgb() {
   echo "$((16#${1:0:2})) $((16#${1:2:2})) $((16#${1:4:2}))"
 }
 
-tcell() { # 表格单元格：色块 + hex，固定 14 列宽
+tcell() {
   local hex=$1; set -- $(rgb "$hex")
   printf '\033[48;2;%d;%d;%dm    \033[0m #%s  ' "$1" "$2" "$3" "$hex"
 }
 
-ccell() { # 单列单元格：色块内嵌名称（按亮度自适应黑/白字）+ hex
+ccell() {
   local hex=$1 name=$2; set -- $(rgb "$hex")
   local fg='0;0;0'
   (( ($1*299 + $2*587 + $3*114) / 1000 < 140 )) && fg='255;255;255'
   printf '\033[48;2;%d;%d;%dm\033[38;2;%sm %-9s \033[0m #%s\n' "$1" "$2" "$3" "$fg" "$name" "$hex"
 }
 
-print_table() { # $@=flavors，每个 flavor 一列
+print_table() {
   local f i name t
   printf '%-11s' ''
   for f in "$@"; do t=$(title_of "$f"); printf '%-14s' "${t%% *}"; done
@@ -80,7 +71,7 @@ print_table() { # $@=flavors，每个 flavor 一列
   done
 }
 
-print_col() { # $@=flavors，整块依次输出
+print_col() {
   local f i name first=1
   for f in "$@"; do
     [ $first -eq 1 ] || printf '\n'

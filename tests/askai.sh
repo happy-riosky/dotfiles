@@ -1,13 +1,5 @@
 #!/usr/bin/env bash
-# askai.sh 契约测试：headless（stdin 管道，read -e 自动降级为普通 read、
-# prompt 不打印）覆盖命令流——对话往返、/y /yq 复制（stub pbcopy）、/l 转写、
-# Ctrl-D EOF 直退（无尾部提示）、/q 尾部复制提示与尾部 y/Y 复制（空回复静默，
-# 不复用 copy_last）、/tr /po 的 prompt 注入
-# 及 convo 纯净、空参 usage 不调 aichat、/h 帮助与 banner 热键外移；aichat
-# 失败（stub 遇 prompt 含 boom 即 exit 1）走 [error] 且 set -e 下循环存活。
-# AI 前缀
-# 着色（ESC[33m）经原始字节断言；Human prompt 着色与 ↑/C-r 历史需真 tty
-# 手动烟测覆盖。
+# Human prompt 着色与 ↑/C-r 历史需真 tty 手动烟测覆盖。
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -30,8 +22,6 @@ PB_LOG="$tmp/pb.log"
 : >"$PB_LOG"
 export AI_LOG PB_LOG
 
-# aichat stub：--info 出 model；对话调用把完整 prompt 追加进 $AI_LOG，按
-# 内容特征回固定文本。最后一个参数才是 prompt（-S [-m model] prompt）。
 # prompt 含 boom 时 exit 1，模拟 aichat 失败以覆盖脚本 [error] 路径。
 cat >"$stub/aichat" <<'EOF'
 #!/usr/bin/env bash
@@ -109,7 +99,6 @@ test_help() {
   out="$(run '/h\n/q\nn\n')" || fail 'help: rc'
   case "$out" in *'/tr <text>'*) ;; *) fail 'help: /tr line' ;; esac
   case "$out" in *'Up/Down/C-r'*) ;; *) fail 'help: keys section' ;; esac
-  # banner 不枚举热键
   if head -n 4 <<<"$out" | grep -q '/tr translate'; then
     fail 'help: banner must not enumerate hotkeys'
   fi

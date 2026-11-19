@@ -354,7 +354,7 @@ require('render-markdown').setup {
   heading = {
     position = 'inline',
     icons = { '󰉫 ', '󰉬 ', '󰉭 ', '󰉮 ', '󰉯 ', '󰉰 ' },
-    backgrounds = {}, -- 无背景条
+    backgrounds = {},
   },
   checkbox = {
     custom = {
@@ -365,7 +365,6 @@ require('render-markdown').setup {
     },
   },
   html = {
-    -- 模板标签由 custom_handlers.html 通配处理，不再逐项配置。
     tag = {},
   },
   custom_handlers = {

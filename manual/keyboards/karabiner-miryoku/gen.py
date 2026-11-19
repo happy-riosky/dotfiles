@@ -28,7 +28,6 @@ import sys
 from pathlib import Path
 
 if sys.version_info < (3, 11):
-    # PATH python3 is 3.9; tomllib needs 3.11+ (same auto-restart as vial build.py)
     try:
         os.execvp("python3.14", ["python3.14", __file__, *sys.argv[1:]])
     except FileNotFoundError:
@@ -118,8 +117,7 @@ APP_OVERRIDES = {
     (2, "r"): [{"key_code": "n", "modifiers": ["left_control", "left_option"]}],
 }
 
-# built-in-only divergences from keymap.toml (Vial keyboards keep TOML values)
-# （2026-10-24 曾有 L2 W/T=ctrl+arrows 的内置专属覆盖，同日统一进 keymap.toml）
+# Vial keyboards keep the TOML values.
 BUILTIN_OVERRIDES = {}
 
 SKIP_LAYERS = {5}  # media/F: real keys exist on the built-in keyboard

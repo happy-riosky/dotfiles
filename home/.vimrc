@@ -5,7 +5,6 @@ set nocompatible
 set runtimepath^=~/.vim
 syntax on
 
-" Disable the default Vim startup message.
 set shortmess+=I
 
 " The backspace key has slightly unintuitive behavior by default. For example,
@@ -27,10 +26,8 @@ set hidden
 set ignorecase
 set smartcase
 
-" Enable searching as you type, rather than waiting till you press enter.
 set incsearch
 
-" Unbind some useless/annoying default key bindings.
 nmap Q <Nop> " 'Q' in normal mode enters Ex mode. You almost never want this.
 
 " Disable audible bell because it's annoying.
@@ -53,35 +50,33 @@ set noswapfile
 " UI config
 " ------------------------------------------------------------------------------
 
-set number              " show line numbers
-set relativenumber      " show relative numbering
-set showcmd             " show command in bottom bar
-set cursorline          " highlight current line
-filetype indent on      " load filetype-specific indent files
-filetype plugin on      " load filetype specific plugin files
-set wildmenu            " visual autocomplete for command menu
+set number
+set relativenumber
+set showcmd
+set cursorline
+filetype indent on
+filetype plugin on
+set wildmenu
 set wildmode=longest,list,full
-set showmatch           " highlight matching [{()}]
-set shortmess-=S        " show count of matches
+set showmatch
+set shortmess-=S
 set laststatus=2        " Show the status line at the bottom
 set showtabline=2       " Keep the editor frame visible with a single tab
 set noshowmode          " Lightline already shows the current mode
 set signcolumn=yes      " Keep text aligned when signs appear
-set fillchars=eob:\     " Hide Vim's end-of-buffer tildes
-set mouse+=a            " A necessary evil, mouse support
-set noerrorbells visualbell t_vb=    "Disable annoying error noises
-set splitbelow          " Open new vertical split bottom
-set splitright          " Open new horizontal splits right
-set linebreak           " Have lines wrap instead of continue off-screen
+set fillchars=eob:\
+set mouse+=a
+set noerrorbells visualbell t_vb=
+set splitbelow
+set splitright
+set linebreak
 set scrolloff=12        " Keep cursor in approximately the middle of the screen
 set updatetime=100      " Some plugins require fast updatetime
-set ttyfast             " Improve redrawing
-set hlsearch            " Highlight searches
+set ttyfast
+set hlsearch
 
-" Clear highlights on hitting the ESC key
 nnoremap <silent> <ESC> :nohlsearch<return><esc>
 
-" use real color
 set termguicolors
 if exists('&t_SI')
   let &t_SI = "\<Esc>[6 q"  " Steady beam in Insert mode
@@ -115,7 +110,6 @@ set softtabstop=2
 set shiftwidth=2        " number of spaces to use for auto indent
 set autoindent          " copy indent from current line when starting a new line
 
-" make backspaces more powerfull
 set backspace=indent,eol,start
 set ruler               " show line and column number
 set showcmd             " show (partial) command in status line
@@ -124,28 +118,23 @@ set showcmd             " show (partial) command in status line
 " Movement
 " ------------------------------------------------------------------------------
 
-" Use ctrl-[hjkl] to select the active split!
 nmap <silent> <c-k> :wincmd k<CR>
 nmap <silent> <c-j> :wincmd j<CR>
 nmap <silent> <c-h> :wincmd h<CR>
 nmap <silent> <c-l> :wincmd l<CR>
 
-" Have j and k navigate visual lines rather than logical ones
 nmap j gj
 nmap k gk
 
 noremap J 10j
 noremap K 10k
 
-" Center the cursor line after half-page jumps
 nnoremap <C-d> <C-d>zz
 nnoremap <C-u> <C-u>zz
 
-" Jump to start and end of line using the home row keys
 map H ^
 map L $
 
-" (Shift)Tab (de)indents code (!!!useless!!!)
 vnoremap <Tab> >>
 vnoremap <S-Tab> <<
 
@@ -159,12 +148,10 @@ set undodir=~/.vim/undodir
 " Use Leader
 " ------------------------------------------------------------------------------
 
-" Leader is space
 let mapleader = " "
 
 " use macros faster
 nnoremap <Leader>a :normal @
-"  - |     --  Split with leader
 nnoremap <Leader>- :sp<CR>
 nnoremap <Leader>" :sp<CR>
 nnoremap <Leader>\| :vsp<CR>
@@ -214,14 +201,12 @@ nnoremap <silent> <Leader>tz :call <SID>ZoomToggle()<CR>
 nnoremap <Leader>b :ls<CR>:b<space>
 nnoremap <Leader>m :marks<CR>:'
 
-"  w wq q   --  Quick Save
 nmap <Leader>w :w<CR>
 nmap <Leader>q :q<CR>
 nmap <Leader>wq :wq<CR>
 nmap <Leader>qa :qa<CR>
 nmap <Leader>Q :q!<CR>
 
-"  y d p P   --  Quick copy paste into system clipboard
 nmap <Leader>y "+y
 nmap <Leader>d "+d
 vmap <Leader>y "+y
@@ -231,7 +216,6 @@ nmap <Leader>P "+P
 vmap <Leader>p "+p
 vmap <Leader>P "+P
 
-" numbers / tabs
 nnoremap <Leader>1 1gt<CR>
 nnoremap <Leader>2 2gt<CR>
 nnoremap <Leader>3 3gt<CR>
@@ -248,7 +232,6 @@ nnoremap <Leader>. :tabnext<CR>
 nnoremap <Leader>< :tabm -1<CR>
 nnoremap <Leader>> :tabm +1<CR>
 
-" enter the visual block mode
 nnoremap <Leader>v <C-v>
 " work with https://github.com/tpope/vim-commentary
 map <Leader>c gcc<CR>
@@ -267,9 +250,6 @@ function ToggleColorColumn()
         " highlight ColorColumn ctermbg=darkgrey guibg=darkgrey
     endif
 endfunction
-"  Map Hc to <space>c
-" map <Leader>c :Hc<CR>
-
 " ------------------------------------------------------------------------------
 " Snippets / Abbrev
 " ------------------------------------------------------------------------------
@@ -313,11 +293,9 @@ function! s:TintyRefresh() abort
   call lightline#colorscheme()
 endfunction
 
-" Change the default mapping and the default command to invoke CtrlP
 let g:ctrlp_map = '<c-p>'
 let g:ctrlp_cmd = 'CtrlP'
 
-" provide path directly to the library file
 let g:clang_library_path = '/usr/lib/llvm-10/lib/libclang-10.so.1'
 
 " Easymotion
@@ -325,7 +303,6 @@ let g:clang_library_path = '/usr/lib/llvm-10/lib/libclang-10.so.1'
 let g:EasyMotion_smartcase = 1
 map <Leader> <Plug>(easymotion-prefix)
 
-" hjkl  s j k t / ? g/   -- EasyMotion
 map <Leader>h <Plug>(easymotion-b)
 map <Leader>j <Plug>(easymotion-j)
 map <Leader>k <Plug>(easymotion-k)
@@ -335,13 +312,11 @@ map <Leader>l <Plug>(easymotion-w)
 " ------------------------------------------------------------------------------
 map <C-n> :NERDTreeToggle<CR>
 map <Leader>e :NERDTreeToggle<CR>
-" show the hidden files
 let NERDTreeShowHidden=1
 augroup nerdtree_panel
   autocmd!
   autocmd FileType nerdtree setlocal wincolor=NerdTreePanel
 augroup END
-" Close vim if only window left is NERDTree
 autocmd bufenter * if (winnr("$") == 1 && exists("b:NERDTree") && b:NERDTree.isTabTree()) | q | endif
 
 " vim-tmux-navigator

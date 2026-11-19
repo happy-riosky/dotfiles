@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# yazi opener：在 macOS 默认浏览器中打开文件。Invoked from yazi.toml as:
-# open-browser.sh <file>...
 # 裸 `open <file>` 走文件类型关联（.html 常是编辑器）；这里经 NSWorkspace
 # URLForApplicationToOpenURL("https:") 解析默认浏览器 bundle id，再
 # open -b 打开（等价 AppleScript "tell application id … to open"，浏览器

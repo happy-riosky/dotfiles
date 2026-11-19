@@ -1,5 +1,4 @@
 " =============================================================================
-" Filename: autoload/lightline/colorscheme/tinty.vim
 " Description: 跟随 tinty 的 lightline 配色——tinted-vim 生成文件暴露的
 " g:tinted_gui*/g:tinted_cterm* 存在时按当前 scheme 动态构建：中性面取
 " gui00-07，accent 槽位由 ~/.config/tinted-theming/tinty/accent-slot 配置

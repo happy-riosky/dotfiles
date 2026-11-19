@@ -1,22 +1,5 @@
 #!/usr/bin/env python3
-"""nemdl — NetEase Music Downloader（rmpc 曲库配套，底层由 vncmd 完成下载）。
-
-曲库布局（零工具痕迹，目录以音乐命名，文件名「艺人 - 歌名」）：
-
-    <root>/playlists/<歌单名>/   ← 账号自建歌单
-    <root>/albums/<专辑名>/      ← 账号收藏专辑
-    <root> 默认 ~/Music/net-ease-music，可用 -o 或 VNCMD_DL_DIR 覆盖
-
-工作原理：
-  - 复用 vncmd 的 cookie（~/.vSoft/vncmd/cookie）调网易云 web API 列账号内容；
-  - 下载调 `vncmd playlist|album <id> -d -o <root>`（断点续传、元数据、歌词、封面）；
-  - vncmd 批量下载会在 root 下建时间戳子目录（checkpoint 绑定它），下载完成后
-    nemdl 把文件并入 <名称>/ 并改写 checkpoint 的 download_dir —— 重跑同名歌单
-    依然精准续传，只补缺失曲目；
-  - 任何下载收尾自动 `rmpc update`（--no-update 跳过）。
-
-用法速查见 manual/rmpc/README.md。
-"""
+"""用法、曲库布局与外部工具行为见 manual/rmpc/README.md。"""
 
 import argparse
 import json
@@ -35,8 +18,6 @@ BASE_URL = "https://music.163.com"
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
 AUDIO_EXTS = {".flac", ".mp3", ".m4a", ".wav", ".ogg", ".opus", ".wma", ".ape"}
-
-# 每类收藏/自建判定见 fetch_playlists()
 
 
 def vncmd_home() -> Path:

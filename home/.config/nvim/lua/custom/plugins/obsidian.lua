@@ -43,7 +43,6 @@ require('obsidian').setup {
   ui = { enable = false },
 }
 
--- 全局命令入口集中在前缀 <leader>o
 vim.keymap.set('n', '<leader>oo', '<cmd>Obsidian quick_switch<CR>', { desc = '[O]bsidian quick switch note' })
 vim.keymap.set('n', '<leader>os', '<cmd>Obsidian search<CR>', { desc = '[O]bsidian [s]earch notes' })
 vim.keymap.set('n', '<leader>on', '<cmd>Obsidian new<CR>', { desc = '[O]bsidian [n]ew note' })

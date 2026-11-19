@@ -1,4 +1,3 @@
--- Native macOS Space controls for Hammerspoon.
 -- Shortcuts use Command+Control+Shift to avoid the current Amethyst bindings.
 
 -- Use the left Command key. The right Command key is a Karabiner layer here.
@@ -19,7 +18,6 @@ local function api(fn, ...)
     return first, second
 end
 
--- Return the focused Space and its display, including full-screen Spaces.
 local function spaceContext()
     local current, err = api(S.focusedSpace)
     if not current then
@@ -105,7 +103,6 @@ local function finishOperation()
     exitTimer = nil
 end
 
--- Create a native Space on the focused display and switch to it.
 local function createSpace()
     if not beginOperation("create") then
         return
@@ -162,7 +159,6 @@ local function createSpace()
     createTimer = hs.timer.doAfter(0.25, switchToNewSpace)
 end
 
--- Exit the focused application's native full-screen mode.
 local function exitFullscreen()
     if not beginOperation("exit-fullscreen") then
         return

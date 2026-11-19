@@ -79,7 +79,6 @@ export NVM_DIR="$HOME/.nvm"
 [[ -s "$NVM_DIR/nvm.sh" ]] && source "$NVM_DIR/nvm.sh"
 command -v nvm >/dev/null 2>&1 && nvm use default --silent >/dev/null 2>&1 || true
 
-# Load Conda only for interactive macOS shells.
 if [[ "${DOTFILES_PLATFORM:-}" == darwin ]]; then
   export CONDA_AUTO_ACTIVATE_BASE=false
   if [[ -x "$HOME/miniconda3/bin/conda" ]]; then

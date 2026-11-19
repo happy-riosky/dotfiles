@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# yazi markdown previewer: YAML frontmatter via bat, body via glow.
-# Invoked from yazi.toml as: md-preview.sh <width> <dark|light> <file>
 # glow 样式：tinty 生成物 ~/.config/tinted-theming/tinty-glow.json（y() 启动前
 # 刷新）存在且其 _tinty_scheme 标记与 tinty current_scheme 一致时，-s 显式传
 # 绝对路径（glow 的 -s 只认内建样式名或 JSON 文件绝对路径，不支持 ~ 展开

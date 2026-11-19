@@ -53,8 +53,6 @@ rt.mgr.ratio = { 1, 2, 9998 }
 resize.entry(nil, { args = { "1" } })
 assert_ratio({ 1, 2, 9998 }, "maximum preview ratio")
 
--- file-info: catch-all spotter renders base info, symlink realpath and wc counts
-
 local function chainable(o)
 	return setmetatable(o, { __index = function(self)
 		return function()
@@ -162,7 +160,6 @@ assert(not has_row("  Realpath:"), "no realpath row for a regular file")
 assert(spot_value("  Spotter:") == "-", "keeps plugins section with no rules matched")
 assert(SPOTTED.job.mime == "text/plain", "spot receives the job")
 
--- wc failure renders an error row instead of crashing, base info stays intact
 WC_FAIL = true
 fi:spot({
 	file = { url = "/tmp/gone.txt", cha = {} },
@@ -171,7 +168,6 @@ fi:spot({
 assert(spot_value("  Error:") ~= nil, "wc failure renders error row")
 assert(spot_value("  Mimetype:") == "text/plain", "base section survives wc failure")
 
--- symlink realpath: absolute link target shown as-is (normalized)
 fi:spot({
 	file = {
 		url = "/Users/riosky/.zshrc",
@@ -198,7 +194,6 @@ local function realpath_rows()
 	return out
 end
 
--- symlink realpath: relative target resolves against the symlink's directory
 fi:spot({
 	file = {
 		url = "/Users/riosky/.config/yazi/yazi.toml",
@@ -214,7 +209,6 @@ assert(
 	"relative target joined with parent dir and normalized (wrapped rows reassemble)"
 )
 
--- broken symlink marks the realpath row
 fi:spot({
 	file = {
 		url = "/Users/riosky/broken-link",
@@ -284,7 +278,6 @@ assert(
 	"wide codepoints split at character boundaries, not bytes or naive char counts"
 )
 
--- broken marker rides the last chunk of a wrapped orphan
 fi:spot({
 	file = {
 		url = "/Users/riosky/broken-long",
@@ -299,7 +292,6 @@ assert(
 	"broken marker appended before wrapping lands on the last chunk"
 )
 
--- non-text mime: no Counts section, wc never invoked, no Size for dirs
 WC_FAIL, WC_ARGV = nil, nil
 fi:spot({
 	file = { url = "/Users/riosky/Pics/logo.png", cha = { is_dir = true, len = 4096 } },

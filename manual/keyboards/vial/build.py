@@ -32,7 +32,6 @@ import tomllib
 ROOT = Path(__file__).resolve().parent
 TOML_PATH = ROOT / "keymap.toml"
 
-# ---- 键盘矩阵库（原 sync-vil.py 的库部分，CLI 已随文件移除） ----
 SHAPES = {(10, 6): "silakka", (4, 12): "w-corne", (4, 11): "sharp34"}
 THUMB_NAMES = {(3, 4): "拇指L1", (3, 5): "拇指L2", (3, 6): "拇指R1", (3, 7): "拇指R2"}
 
@@ -110,7 +109,6 @@ def pos_label(role):
 def fmt(v):
     s = json.dumps(v, ensure_ascii=False)
     return s if len(s) <= 64 else s[:61] + "..."
-# ---- 库部分结束 ----
 
 ROW_COLS = tuple(range(1, 6)) + tuple(range(7, 12))
 THUMB_COLS = (4, 5, 6, 7)

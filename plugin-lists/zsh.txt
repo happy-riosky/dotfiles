@@ -1,4 +1,3 @@
-# target repository
 ~/.oh-my-zsh https://github.com/ohmyzsh/ohmyzsh.git
 ~/.oh-my-zsh/custom/themes/powerlevel10k https://github.com/romkatv/powerlevel10k.git
 ~/.oh-my-zsh/custom/plugins/zsh-autosuggestions https://github.com/zsh-users/zsh-autosuggestions.git

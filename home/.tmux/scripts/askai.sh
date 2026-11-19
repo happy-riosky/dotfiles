@@ -6,16 +6,6 @@
 # 协议指令 sysprompt 内嵌于本脚本（自包含，不依赖机器本地 role 文件，换机
 # 即可用）。
 #
-# 命令与按键（全量帮助由 /h 打印，banner 不枚举）：
-#   /h          帮助（命令与按键全量清单）
-#   /tr <text>  一次性翻译：主要中文→地道英文，否则→地道中文；按普通回复
-#               格式打印
-#   /po <text>  一次性润色：同语言修正语法/错字/流畅度，保意保语气，同上
-#   /y 复制回复、/yq 复制并退、/l less 看转写（pbcopy/less 缺失均静默降级）
-#   /q          退出（尾部可按 y 复制最后回复）
-#   Ctrl-D      空行直接退出，无尾部复制提示
-#   Up/Down/C-r 输入历史（read -e + history -s，见下方隐私处理）
-#
 # prompt 着色：Human 前缀 ANSI 34 = 终端 color4 = tinty 当前 scheme base0D
 # 蓝；AI 前缀 ANSI 33 = color3 = base0A 黄（仓库 accent 锚点）。二者随 tinty
 # apply 自动跟随，无 tinty（server/termux）静默降级为终端默认蓝/黄；ps_human
@@ -100,8 +90,8 @@ the corrected text - no notes, no explanations.
 Text:
 '
 
-convo=''   # full chat history (Human:/AI: transcript)
-resp=''    # last assistant reply
+convo=''
+resp=''
 
 # 着色 prompt：色码用 \001/\002 包裹（readline 非打印字符标记）。
 ps_human=$'\001\033[34m\002Human: \001\033[0m\002'
@@ -131,7 +121,7 @@ oneshot() { # $1=prompt 前缀 $2=text：按普通回复格式打印、更新 re
 }
 
 while true; do
-  if ! IFS= read -e -r -p "$ps_human" line; then exit 0; fi   # Ctrl-D：直接退
+  if ! IFS= read -e -r -p "$ps_human" line; then exit 0; fi
   if [[ -z "$line" ]]; then continue; fi
   # 记录输入历史（连续重复去重；slash 命令同样入史，↑ 可改写重发）。
   case $- in

@@ -5,7 +5,7 @@
 # License: MIT（全文见 docs/third-party/tmux-power-MIT.md）
 # 规则：偏好一律走 .tmux.conf 的 @tmux_power_* 选项，正文只允许 [PATCH]
 # 标记段——保证 diff 上游时除本头与 [PATCH] 外零差异。
-# 与上游差异（正文 [PATCH] 标记处，共 4 处）：
+# 与上游差异见正文 [PATCH] 标记：
 #   style_codes 辅助 + build_left_status：首个非空左段（会话块）在
 #   client_prefix 时反色为前景块（bg=$G4 fg=$G0），段后箭头 fg 同拍翻
 #   $G4——否则箭头仍画 prev_bg 色，prefix 时在变色块旁留下错色楔子。

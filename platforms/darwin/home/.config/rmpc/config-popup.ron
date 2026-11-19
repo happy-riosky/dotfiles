@@ -1,11 +1,8 @@
 #![enable(implicit_some)]
 #![enable(unwrap_newtypes)]
 #![enable(unwrap_variant_newtypes)]
-// popup 专用配置（.tmux.conf 的 C-f 经 `rmpc -c` 加载）：tmux display-popup
-// 丢弃一切图像转义序列（sixel/passthrough 均不支持，tmux/tmux#4329），故
-// Queue 布局去掉 AlbumArt 与 Lyrics pane、队列满宽；tabs 仅 Queue/
-// Directories/Search（键 1/2/7）。普通窗口跑默认 config.ron，封面/歌词正常。
-// 除 tabs 外省略字段一律用内置默认值（与 config.ron 同哲学）。
+// tmux display-popup 丢弃图像转义序列（sixel/passthrough 均不支持，
+// tmux/tmux#4329），故这里去掉 AlbumArt 与 Lyrics pane。
 (
     tabs: [
         (

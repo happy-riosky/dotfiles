@@ -1,24 +1,5 @@
 #!/usr/bin/env bash
-# ymdl — YouTube/Bilibili 音频下载器（rmpc 曲库配套，底层 yt-dlp 完成下载）。
-#
-# 曲库布局（零工具痕迹，目录以音乐命名，文件名「艺人 - 歌名」）：
-#
-#     <root>/<来源>/<歌单|频道|UP主>/艺人 - 歌名.<opus|m4a|flac|...>
-#     <root> 默认 ~/Music/stream-rip，可用 -o 或 YMDL_DIR 覆盖
-#     来源   bilibili（bilibili.com/b23.tv）| youtube（youtube.com/youtu.be）
-#           | 其他 yt-dlp 支持站点取域名
-#
-# 工作原理：
-#   - yt-dlp -f bestaudio/best -x：原始最佳音质，不做有损重编码
-#     （YouTube 源多为 opus，Bilibili 源为 m4a/flac）；
-#   - --embed-metadata --embed-thumbnail：内嵌 tags 与封面（rmpc 直接显示）；
-#   - --download-archive 记录于 ~/.local/state/ymdl/（运行时产物，不入库），
-#     重跑同一歌单 URL 即增量同步，只补新增曲目；
-#   - env YMDL_COOKIES_FROM_BROWSER=<browser> 透传 --cookies-from-browser
-#     （会员/登录内容，如 Bilibili 大会员 hi-res）；
-#   - 下载收尾自动 `rmpc update`（--no-update 跳过）。
-#
-# 用法速查见 manual/rmpc/README.md。
+# 用法、曲库布局与外部工具行为见 manual/rmpc/README.md。
 
 set -euo pipefail
 
@@ -56,7 +37,6 @@ COOKIE_ARGS=()
 [[ -n "${YMDL_COOKIES_FROM_BROWSER:-}" ]] && \
   COOKIE_ARGS=(--cookies-from-browser "$YMDL_COOKIES_FROM_BROWSER")
 
-# 来源分流：bilibili / youtube / 其余取域名
 source_of() {
   local url="$1" host
   case "$url" in

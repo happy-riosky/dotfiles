@@ -1,8 +1,7 @@
 -- Aerial: 代码/文档大纲侧栏（markdown 场景即 frogmouth 的 Contents 面板）
 -- https://github.com/stevearc/aerial.nvim
 -- <leader>a: 开关侧栏并聚焦（同 <leader>e）；注意新版语义 focus = not bang。
--- 侧栏内：j/k 移动；J/K 移动+文档跟滚；PageUp/PageDown 滚文档不抢焦点；
--- p 对位不聚焦；Enter 跳转；C-j/k 置空以保留全局窗口导航。
+-- C-j/k 置空以保留全局窗口导航。
 
 vim.pack.add { 'https://github.com/stevearc/aerial.nvim' }
 

@@ -1,6 +1,5 @@
 -- Neo-tree file explorer with in-tree fuzzy filtering
 -- https://github.com/nvim-neo-tree/neo-tree.nvim
--- <leader>e reveals the current file; inside it, / filters the tree as you type.
 
 vim.pack.add {
   { src = 'https://github.com/nvim-neo-tree/neo-tree.nvim', version = vim.version.range '*' },

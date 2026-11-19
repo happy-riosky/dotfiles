@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Export currently-effective macOS preference domains into
-# platforms/darwin/managed/preferences/ as real plists (git golden copies).
 # Preference domains must NOT be mackup symlinks on modern macOS.
 set -euo pipefail
 

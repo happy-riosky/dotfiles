@@ -1,4 +1,3 @@
-# target repository
 ~/.vim/pack/completion/start/vim-clang https://github.com/justmao945/vim-clang.git
 ~/.vim/pack/vendor/start/ack.vim https://github.com/mileszs/ack.vim.git
 ~/.vim/pack/vendor/start/catppuccin https://github.com/catppuccin/vim.git

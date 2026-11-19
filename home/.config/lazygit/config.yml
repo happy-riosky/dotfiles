@@ -17,7 +17,6 @@ git:
     # 不带 --dark/--light，让 delta 跟随 tinty 的 git config；
     # lazygit 内建默认 pager 是 delta --dark ...，会在浅色 scheme 下强制深色
     pager: delta --paging=always
-  # delta 配色同样由 tinty 决定，不在此传明暗开关
   diffRenderers:
     - name: delta (unified)
       command: delta --paging=never --line-numbers

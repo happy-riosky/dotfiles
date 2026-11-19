@@ -1,4 +1,3 @@
-# MPD (Music Player Daemon) — macOS profile.
 # Runtime data (database/state/stickers/playlists) lives under
 # ~/.local/state/mpd/ and is created by setup; it is machine-local.
 

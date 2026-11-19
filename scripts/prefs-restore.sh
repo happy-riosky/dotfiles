@@ -1,10 +1,6 @@
 #!/usr/bin/env bash
 # Restore preference domains from platforms/darwin/managed/preferences/ into REAL
 # ~/Library/Preferences/*.plist files (never mackup symlinks).
-#
-# Usage: scripts/prefs-restore.sh [--yes] [--backup-dir DIR]
-#   --yes          Skip confirmation prompt
-#   --backup-dir   Override default backup location
 set -euo pipefail
 
 DOTFILES="${DOTFILES:-$HOME/dotfiles}"
@@ -100,7 +96,6 @@ for golden in "$MANUAL"/*.plist; do
   fi
 done
 
-# Restore global keys exported from .GlobalPreferences.
 if [[ -f "$MANUAL/global-swipescrolldirection" ]]; then
   scroll_direction="$(< "$MANUAL/global-swipescrolldirection")"
   case "$scroll_direction" in

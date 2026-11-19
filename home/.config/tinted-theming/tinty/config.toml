@@ -18,7 +18,6 @@ hooks = [
 	'bash "$HOME"/.config/tinted-theming/tinty/hooks/herdr-app.sh',
 ]
 
-# `tinty cycle` 在深/浅之间轮换
 [[rings]]
 name = "default"
 schemes = ["base16-catppuccin-frappe", "base16-catppuccin-latte"]

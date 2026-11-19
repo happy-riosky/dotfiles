@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Export currently-effective macOS symbolic hotkeys + Rectangle config into
-# platforms/darwin/managed/hotkeys/ (git-friendly golden copies).
 set -euo pipefail
 
 DOTFILES="${DOTFILES:-$HOME/dotfiles}"
@@ -22,7 +20,7 @@ export_symbolichotkeys() {
 
   local tmp
   tmp="$(mktemp)"
-  # Resolve symlink if present so we never write a link into manual/
+  # Resolve symlinks so the golden copy is always a real file.
   if [[ -L "$SYMBOLIC_SRC" ]]; then
     cp "$(readlink "$SYMBOLIC_SRC")" "$tmp"
   else
@@ -89,7 +87,6 @@ def wrap(value):
     if isinstance(value, str):
         return {"string": value}
     if isinstance(value, dict):
-        # shortcut dict or empty
         if not value:
             return {}
         if "keyCode" in value or "modifierFlags" in value:
@@ -117,14 +114,12 @@ for key, value in sorted(prefs.items()):
                 "keyCode": int(value["keyCode"]),
                 "modifierFlags": int(value.get("modifierFlags", 0)),
             }
-        # empty shortcut dicts omitted from shortcuts section
         continue
     wrapped = wrap(value)
     if wrapped == {} and value not in (None, {}, False, 0, 0.0, ""):
         continue
     defaults_out[key] = wrapped
 
-# Also include empty disabled-action placeholders only if present as empty dicts
 doc = {
     "bundleId": domain,
     "defaults": defaults_out,

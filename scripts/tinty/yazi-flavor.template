@@ -122,28 +122,21 @@ title_error = { fg = "{{base08}}" }
 
 [filetype]
 rules = [
-	# Media
 	{ mime = "**/image/*", fg = "{{base0A}}" },
 	{ mime = "**/{audio,video}/*", fg = "{{base0F}}" },
 
-	# Archives
 	{ mime = "**/application/{zip,rar,7z*,tar,gzip,xz,zstd,bzip*,lzma,compress,archive,cpio,arj,xar,ms-cab*}", fg = "{{base08}}" },
 
-	# Documents
 	{ mime = "**/application/{pdf,doc,rtf}", fg = "{{base0C}}" },
 
-	# Virtual file system
 	{ mime = "vfs/{absent,stale}", fg = "{{base03}}" },
 
-	# Special file
 	{ url = "*", is = "orphan", bg = "{{base08}}" },
 	{ url = "*", is = "exec"  , fg = "{{base0B}}" },
 
-	# Dummy file
 	{ url = "*", is = "dummy", bg = "{{base08}}" },
 	{ url = "*/", is = "dummy", bg = "{{base08}}" },
 
-	# Fallback
 	{ url = "*/", fg = "{{c_emph}}" },
 ]
 
@@ -171,7 +164,6 @@ dirs = [
 	{ name = "Videos", text = "", fg = "{{c_emph}}" },
 ]
 conds = [
-	# Special files
 	{ if = "orphan", text = "", fg = "{{base05}}" },
 	{ if = "link", text = "", fg = "{{base05}}" },
 	{ if = "block", text = "", fg = "{{base0A}}" },
@@ -181,7 +173,6 @@ conds = [
 	{ if = "sticky", text = "", fg = "{{base0A}}" },
 	{ if = "dummy", text = "", fg = "{{base08}}" },
 
-	# Fallback
 	{ if = "dir", text = "", fg = "{{c_emph}}" },
 	{ if = "exec", text = "", fg = "{{base0B}}" },
 	{ if = "!dir", text = "", fg = "{{base05}}" },

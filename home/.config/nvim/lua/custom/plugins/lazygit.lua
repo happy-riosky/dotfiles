@@ -1,7 +1,4 @@
--- Floating lazygit terminal
--- <leader>gg toggles lazygit in a floating window rooted at the current
--- file's repository; q (or lazygit's own quit) closes it. With the shared
--- lazygit config's `nvim-remote` editPreset, pressing e inside lazygit opens
+-- With the shared lazygit config's `nvim-remote` editPreset, pressing e inside lazygit opens
 -- files in a new tab of this Neovim instance.
 
 local float_win = nil
@@ -58,7 +55,7 @@ vim.api.nvim_create_user_command('LazyGit', function(opts)
   local job = { cwd = vim.fs.root(0, '.git') or vim.uv.cwd() }
   local config_dir = vim.env.XDG_CONFIG_HOME or (vim.env.HOME .. '/.config')
   local base_config = vim.env.LG_CONFIG_FILE or (config_dir .. '/lazygit/config.yml')
-  -- 主题 overlay 优先用运行时生成的 tinty.yml（scripts/tinty-yazi-flavor
+  -- 主题 overlay 优先用运行时生成的 tinty.yml（scripts/tinty/generate
   -- 按当前 scheme 渲染；标记须与 current_scheme 一致，防切换后陈旧深浅
   -- 错配——标记不符/文件缺失时回退 tinty variant overlay（dark→frappe /
   -- light→latte），无 tinty 时默认 frappe，对齐 Neovim 的 catppuccin-frappe

@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# notify-clear — withdraw the opencode plugin's notifications (terminal-notifier).
 set -euo pipefail
 
 PATH="/opt/homebrew/bin:/usr/local/bin:${PATH}"

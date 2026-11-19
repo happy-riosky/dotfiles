@@ -50,7 +50,6 @@ command -v fd >/dev/null 2>&1 && command -v fzf >/dev/null 2>&1 && command -v ba
 # 同时覆盖 TUI 模式）；标记不匹配（切换 scheme 后生成失败/残留过期文件）则
 # 回退内建样式，绝不渲染过期深浅。显式传 -s/--style 时不覆盖；无 tinty
 # 生成物时 darwin 改读 macOS 外观设置选内建 dark/light，其余平台原样透传。
-# gl 为短别名
 command -v glow >/dev/null 2>&1 && glow() {
 	local style_file="${XDG_CONFIG_HOME:-$HOME/.config}/tinted-theming/tinty-glow.json"
 	local scheme_file="${XDG_DATA_HOME:-$HOME/.local/share}/tinted-theming/tinty/current_scheme"
@@ -141,7 +140,6 @@ command -v tinty >/dev/null 2>&1 && theme() {
 	fi
 	local sub="$1"
 	shift
-	# 当前 accent 槽位与名称（current / accent 状态显示共用）
 	local slot="0A" name
 	[ -r "$tinty_cfg/accent-slot" ] && \
 		slot="$(tr -d '[:space:]' < "$tinty_cfg/accent-slot" | tr 'a-f' 'A-F')"

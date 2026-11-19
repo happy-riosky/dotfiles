@@ -81,7 +81,6 @@ if [ -z "$palette_yaml" ]; then
   exit 0
 fi
 
-# 提取 base00..base0F（palette: 块内 "baseXX: "#hex""，容忍引号/尾注释）
 pairs="$(grep -E '^[[:space:]]*base[0-9A-Fa-f]{2}[[:space:]]*:' "$palette_yaml" \
   | sed -E 's/^[[:space:]]*base([0-9A-Fa-f]{2})[[:space:]]*:.*#([0-9A-Fa-f]{6}).*/\1 \2/')"
 
@@ -103,7 +102,6 @@ for slot in $slots; do
   fi
 done
 
-# accent 锚点色 = accent 槽位的调色板值（槽位来自 accent-slot，默认 0A）
 accent_var="base_$(printf '%s' "$accent_slot" | tr 'A-F' 'a-f')"
 accent="${!accent_var}"
 

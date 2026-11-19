@@ -1,8 +1,6 @@
 -- Floating terminal (toggleterm.nvim)
 -- https://github.com/akinsho/toggleterm.nvim
--- <leader>tt toggles a centered 0.8x0.8 floating terminal. Inside the
--- terminal, <Esc><Esc> (mapped in init.lua) returns to normal mode; the
--- dedicated lazygit float (<leader>gg) stays separate.
+-- The dedicated lazygit float (<leader>gg) stays separate.
 
 vim.pack.add { 'https://github.com/akinsho/toggleterm.nvim' }
 

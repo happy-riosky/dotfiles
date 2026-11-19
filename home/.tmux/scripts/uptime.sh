@@ -2,9 +2,6 @@
 # uptime.sh - tmux 状态栏 uptime 段内容（纯文本，无颜色）
 # 由 .tmux.conf 的 '@tmux_power_right_x "#(~/.tmux/scripts/uptime.sh)"' 调用，
 # 色块由 tmux-power 段包装器渲染。
-# 格式降级链: "5d 3h"（>=1d，分钟丢弃）-> "23h 15m"（>=1h）-> "42m"。
-# Linux/Termux/WSL 读 /proc/uptime；macOS 用 date+%s 减 sysctl -n
-# kern.boottime 的 sec 字段；都失败输出 "?"。
 # 测试钩子: TMUX_UPTIME_PROC / TMUX_UPTIME_BOOTTIME。
 set -eu
 

@@ -1,4 +1,3 @@
-# Debian/Ubuntu server tools used by the managed shell, tmux, and Vim configs.
 ack
 bc
 build-essential

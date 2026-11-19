@@ -301,7 +301,6 @@ function cmdLink() {
   try {
     lstat = fs.lstatSync(LINK_PATH)
   } catch {
-    // absent, fall through to creation
   }
   if (lstat) {
     if (lstat.isSymbolicLink()) {
@@ -311,7 +310,6 @@ function cmdLink() {
       try {
         resolvedReal = fs.realpathSync(resolved)
       } catch {
-        // dangling link, fall through to refusal below
       }
       if (resolvedReal !== null && resolvedReal === fs.realpathSync(scriptPath)) {
         info(`already linked: ${LINK_PATH} -> ${existing}`)

@@ -1,12 +1,8 @@
 -- tmux-like 窗口管理（对齐 .vimrc）：
---   <C-w>{ / <C-w>}     交换当前 split 与前/后 split（首尾环绕，焦点跟
---                        buffer 走——tmux `swap-window -d` 语义）
---   <leader>tz          zoom 开关：当前 split 独占一个 tab，再按还原
 -- 交换走 buffer 互换（窗口局部选项留在原槽位）；候选只取正常 split 的
 -- winnr 列表再环形步进——浮窗（lazygit/toggleterm float，winnr 靠后）
 -- 天然不参与，当前窗口自身是浮窗或不足两个 split 时 no-op。
 
--- 当前 tab 内正常 split 的 winnr 有序列表
 local function split_winnrs()
   local wins = {}
   for i = 1, vim.fn.winnr '$' do
@@ -18,7 +14,6 @@ local function split_winnrs()
   return wins
 end
 
--- 把 buffer 换进指定窗口，失败（特殊 buffer 等）返回 false
 local function show(win, buf)
   return pcall(vim.fn.win_execute, win, 'buffer ' .. buf)
 end

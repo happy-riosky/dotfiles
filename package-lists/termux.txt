@@ -1,4 +1,3 @@
-# Termux tools used by the managed shell, tmux, Vim, and LazyGit configs.
 ack-grep
 bc
 clang
