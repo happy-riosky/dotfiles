@@ -209,31 +209,41 @@ command -v cowthink >/dev/null 2>&1 && \
 command -v cowsay >/dev/null 2>&1 && \
 	alias swanhonk='cowsay -f "$DOTFILES_ROOT/manual/cowsay/swanhonk.cow"'
 # oi：从唯一官方 server 跨项目挑选会话，默认用 OCV Vim 客户端打开；
-# `oi opencode` 改用官方 TUI。v2 已移除 `opencode db`，改用公开 API
-# 分页；--session 会从会话自身恢复项目位置。取消返回 130。
+# `oi opencode` 改用官方 TUI；`oi -c` / `oi --current` 只列当前目录。
+# v2 已移除 `opencode db`，改用公开 API 分页；--session 会从会话自身恢复项目位置。
+# 取消返回 130。
 command -v fzf >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 && oi() {
-	local app="${1:-}" json rows page_rows next id
+	local app= directory= json rows page_rows next id arg
 	command -v opencode >/dev/null 2>&1 || return 127
+	for arg in "$@"; do
+		case "$arg" in
+			-c|--current) directory=$PWD ;;
+			ocv|ocv-client|opencode) app=$arg ;;
+			*) printf 'usage: oi [-c|--current] [ocv|opencode]\n' >&2; return 2 ;;
+		esac
+	done
 	if [ -z "$app" ]; then
 		if command -v ocv-client >/dev/null 2>&1 && command -v ocv >/dev/null 2>&1; then app=ocv-client; else app=opencode; fi
 	fi
 	case "$app" in
 		ocv) app=ocv-client ;;
 		ocv-client|opencode) ;;
-		*) printf 'usage: oi [ocv|opencode]\n' >&2; return 2 ;;
 	esac
 	if [ "$app" = ocv-client ]; then
 		command -v ocv-client >/dev/null 2>&1 && command -v ocv >/dev/null 2>&1 || return 127
 	fi
-	json="$(opencode api session.list --param limit=100 2>/dev/null)" || return
+	local -a params
+	params=(--param limit=100)
+	[ -z "$directory" ] || params+=(--param "directory=$directory")
+	json="$(opencode api session.list "${params[@]}" 2>/dev/null)" || return
 	while :; do
 		page_rows="$(printf '%s' "$json" | jq -r '
-			.data[]? | [.id, (.title // "(无标题)"), (.location.directory // ""),
+			.data[]? | [.id, (.title // "(Untitled)"), (.location.directory // ""),
 			(((.time.updated // 0) / 1000) | strflocaltime("%Y-%m-%d %H:%M"))] | @tsv')" || return
 		if [ -n "$page_rows" ]; then rows="${rows:+$rows$'\n'}$page_rows"; fi
 		next="$(printf '%s' "$json" | jq -r '.cursor.next // empty')" || return
 		[ -n "$next" ] || break
-		json="$(opencode api session.list --param limit=100 --param cursor="$next" 2>/dev/null)" || return
+		json="$(opencode api session.list "${params[@]}" --param cursor="$next" 2>/dev/null)" || return
 	done
 	[ -n "$rows" ] || { printf 'oi: no %s sessions\n' "$app" >&2; return 1; }
 	local sel
