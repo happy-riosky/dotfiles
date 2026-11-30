@@ -11,7 +11,7 @@ command -v yazi >/dev/null 2>&1 && y() {
 	while true; do
 		if [ -n "${DOTFILES_ROOT:-}" ] && [ -f "$DOTFILES_ROOT/scripts/tinty/generate" ]; then
 			bash "$DOTFILES_ROOT/scripts/tinty/generate" >/dev/null 2>&1 || \
-				printf 'y: tinty/generate 刷新失败，沿用上次生成的主题\n' >&2
+				printf 'y: tinty/generate refresh failed; keeping the previously generated theme\n' >&2
 		fi
 		if [ -n "$tmp" ]; then
 			command yazi "$@" --cwd-file="$tmp"
@@ -127,12 +127,12 @@ command -v bat >/dev/null 2>&1 && command -v tinty >/dev/null 2>&1 && \
 command -v tinty >/dev/null 2>&1 && theme() {
 	local tinty_cfg="${XDG_CONFIG_HOME:-$HOME/.config}/tinted-theming/tinty"
 	if [ "$#" -gt 0 ] && [ "$1" != "accent" ] && [ "$1" != "current" ]; then
-		printf 'usage: theme              # fzf 挑选 scheme 应用\n       theme current      # 查看当前 scheme 与 accent\n       theme accent [槽位] # 查看/切换 accent 锚点\n' >&2
+		printf 'usage: theme              # select and apply a scheme with fzf\n       theme current      # show the current scheme and accent\n       theme accent [slot] # show or set the accent slot\n' >&2
 		return 2
 	fi
 	if [ "$#" -eq 0 ]; then
 		if ! command -v fzf >/dev/null 2>&1; then
-			printf 'theme: 需要 fzf 挑选 scheme；theme current / theme accent 可用\n' >&2
+			printf 'theme: fzf is required to select a scheme; theme current and theme accent are still available\n' >&2
 			return 2
 		fi
 		tinty apply "$(tinty list | fzf)"
@@ -154,18 +154,18 @@ command -v tinty >/dev/null 2>&1 && theme() {
 			printf 'usage: theme current\n' >&2
 			return 2
 		fi
-		printf 'scheme: %s\n' "$(tinty current 2>/dev/null || printf '未应用')"
+		printf 'scheme: %s\n' "$(tinty current 2>/dev/null || printf 'not applied')"
 		printf 'accent: %s (%s)\n' "$slot" "$name"
 		return 0
 	fi
 	local arg current
 	if [ "$#" -eq 0 ]; then
 		printf 'accent: %s (%s)  scheme: %s\n' "$slot" "$name" \
-			"$(tinty current 2>/dev/null || printf '未应用')"
-		printf '可用: red=08 orange=09 yellow=0A green=0B cyan=0C blue=0D magenta=0E brown=0F\n'
+			"$(tinty current 2>/dev/null || printf 'not applied')"
+		printf 'Available: red=08 orange=09 yellow=0A green=0B cyan=0C blue=0D magenta=0E brown=0F\n'
 		return 0
 	elif [ "$#" -ne 1 ]; then
-		printf 'usage: theme accent [槽位]\n' >&2
+		printf 'usage: theme accent [slot]\n' >&2
 		return 2
 	fi
 	arg="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
@@ -175,7 +175,7 @@ command -v tinty >/dev/null 2>&1 && theme() {
 		magenta) slot=0E ;; brown) slot=0F ;;
 		base0[89a-f]|0[89a-f]) slot="$(printf '%s' "$arg" | sed 's/^base//' | tr 'a-f' 'A-F')" ;;
 		*)
-			printf 'theme accent: 未知槽位 %s（可用: red orange yellow green cyan blue magenta brown 或 08..0F）\n' "$1" >&2
+			printf 'theme accent: unknown slot %s (available: red orange yellow green cyan blue magenta brown or 08..0F)\n' "$1" >&2
 			return 2
 			;;
 	esac
@@ -185,13 +185,13 @@ command -v tinty >/dev/null 2>&1 && theme() {
 	if [ -n "$current" ]; then
 		tinty apply "$current"
 	else
-		printf 'theme accent: 无已应用 scheme，跳过 hooks 重渲染\n' >&2
+		printf 'theme accent: no scheme is applied; skipping hook re-rendering\n' >&2
 	fi
 	if [ -n "${DOTFILES_ROOT:-}" ] && [ -f "$DOTFILES_ROOT/scripts/tinty/generate" ]; then
 		bash "$DOTFILES_ROOT/scripts/tinty/generate" >/dev/null 2>&1 || \
-			printf 'theme accent: tinty/generate 刷新失败，沿用上次生成的主题\n' >&2
+			printf 'theme accent: tinty/generate refresh failed; keeping the previously generated theme\n' >&2
 	fi
-	printf 'accent -> %s（tmux 即时；lazygit/glow/gh-dash/yazi 下次启动刷新；opencode 后台跟随；vim 聚焦时跟随）\n' "$slot"
+	printf 'accent -> %s (tmux: immediate; lazygit/glow/gh-dash/yazi: on next launch; opencode: in background; vim: on focus)\n' "$slot"
 }
 # mpu：往 ~/Music 加了文件后手动触发 MPD 库扫描（macOS 无 inotify，
 # mpd.conf 的 auto_update 不生效，rmpc update 走 MPD update 命令）

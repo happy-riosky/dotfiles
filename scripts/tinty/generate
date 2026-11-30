@@ -36,7 +36,7 @@ if [ -r "$accent_file" ]; then
   candidate="$(tr -d '[:space:]' < "$accent_file" | tr 'a-f' 'A-F')"
   case "$candidate" in
     08|09|0A|0B|0C|0D|0E|0F) accent_slot="$candidate" ;;
-    *) printf 'tinty/generate: accent-slot 非法（%s），回退 0A\n' "$candidate" >&2 ;;
+    *) printf 'tinty/generate: invalid accent-slot (%s); falling back to 0A\n' "$candidate" >&2 ;;
   esac
 fi
 # dark/light 各一份同内容目录：复刻原始 dark/light 双 flavor 结构，
@@ -76,7 +76,7 @@ if [ -z "$palette_yaml" ]; then
       mkdir -p "$flavor_dir"
       cp "$src_dir/flavor.toml" "$src_dir/tmtheme.xml" "$flavor_dir/"
     done
-    printf 'tinty/generate: tinty 不可用，已回退 catppuccin-frappe-lavender\n' >&2
+    printf 'tinty/generate: tinty unavailable; using catppuccin-frappe-lavender fallback\n' >&2
   fi
   exit 0
 fi
@@ -97,7 +97,7 @@ EOF
 for slot in $slots; do
   var="base_${slot#base}"
   if [ -z "${!var:-}" ]; then
-    printf 'tinty/generate: %s 缺少 %s，跳过生成\n' "$scheme_id" "$slot" >&2
+    printf 'tinty/generate: %s is missing %s; skipping generation\n' "$scheme_id" "$slot" >&2
     exit 1
   fi
 done
