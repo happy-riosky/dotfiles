@@ -148,6 +148,10 @@ if.app-id = 'com.anthropic.claudefordesktop'
 run = 'move-node-to-workspace A'
 
 [[on-window-detected]]
+if.app-id = 'com.microsoft.edgemac.app.hmjcdonmhijmnefklekckjkeoknbiipb'
+run = 'move-node-to-workspace A'
+
+[[on-window-detected]]
 if.app-id = 'com.google.Chrome'
 run = 'move-node-to-workspace C'
 
@@ -169,15 +173,30 @@ run = 'move-node-to-workspace O'
 
 [[on-window-detected]]
 if.app-id = 'com.tencent.xinWeChat'
+if.window-title-regex-substring = '^(WeChat|微信)$'
+run = ['layout floating', 'move-node-to-workspace Q']
+
+[[on-window-detected]]
+if.app-id = 'com.tencent.xinWeChat'
+run = 'layout floating'
+
+[[on-window-detected]]
+if.app-id = 'com.tencent.qq'
+if.window-title-regex-substring = '^QQ$'
 run = ['layout floating', 'move-node-to-workspace Q']
 
 [[on-window-detected]]
 if.app-id = 'com.tencent.qq'
-run = ['layout floating', 'move-node-to-workspace Q']
+run = 'layout floating'
 
 [[on-window-detected]]
 if.app-id = 'com.electron.lark'
+if.window-title-regex-substring = '^(Feishu|Lark|飞书)$'
 run = ['layout floating', 'move-node-to-workspace W']
+
+[[on-window-detected]]
+if.app-id = 'com.electron.lark'
+run = 'layout floating'
 
 [workspace-to-monitor-force-assignment]
 W = ['redmi', 'main']
