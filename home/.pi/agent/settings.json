@@ -1,8 +1,8 @@
 {
-  "lastChangelogVersion": "0.84.1",
+  "lastChangelogVersion": "1.5.2",
   "theme": "catppuccin-latte",
-  "defaultProvider": "deepseek",
-  "defaultModel": "deepseek-v4-flash",
+  "defaultProvider": "kimi-coding",
+  "defaultModel": "k3.1-pro",
   "packages": [
     "npm:pi-vimmode",
     "git:github.com/otahontas/pi-coding-agent-catppuccin",

@@ -1,7 +1,7 @@
 {
-  "model": "kimi-code-plan-global/k3",
+  "model": "kimi-code-plan-global/k3.1-pro",
   "small_model": "deepseek/deepseek-flash",
   "agents": {
-    "*": "kimi-code-plan-global/k3"
+    "*": "kimi-code-plan-global/k3.1-pro"
   }
 }
