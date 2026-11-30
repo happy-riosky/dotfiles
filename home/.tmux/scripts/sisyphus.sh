@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # sisyphus.sh - prefix+C-s 弹窗入口：nvim 打开 Obsidian vault 根部的
-# sisyphus.md，经嵌套会话启动（弹窗总注释见 .tmux.conf）。
+# sisyphus.md；--direct 供 3.8+ floating pane 直跑，无参数保持嵌套会话。
 # vault 不存在时静默退出（exit 0，弹窗一闪而过）。
 # q 快退：实例级全局映射 :wqa（自动保存+退出→嵌套会话消亡→弹窗
 # 关闭）；-c 逐次注入故仅此 nvim 实例生效——切 buffer 仍有效，其他 nvim
@@ -11,6 +11,11 @@ set -euo pipefail
 vault="$HOME/Documents/Obsidian/sisyphus"
 note="$vault/sisyphus.md"
 [ -f "$note" ] || exit 0
+
+if [ "${1:-}" = "--direct" ]; then
+  cd "$vault"
+  exec nvim -c 'nnoremap q :wqa<CR>' "$note"
+fi
 
 exec tmux new-session -c "$vault" \
   nvim -c 'nnoremap q :wqa<CR>' "$note" \

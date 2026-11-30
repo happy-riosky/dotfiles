@@ -154,12 +154,12 @@ test_palette_binding() {
     fail 'palette.sh ctrl-p reload must reuse palette.sh --list'
 }
 
-# 3.8 浮窗层契约：六个内容型绑定逐键有 new-pane 门控 + <3.8
+# 3.8 浮窗层契约：八个内容型绑定逐键有 new-pane 门控 + <3.8
 # display-popup fallback；C-l 组装 LG_CONFIG_FILE；C-p（ipython）已移除。
 test_floating_pane_bindings() {
   local conf="$ROOT/home/.tmux.conf" key marker
   for spec in 'C-l lazygit' 'C-y yazi' 'C-g askai' 'C-t zsh' 'C-d gd' \
-    'C-f rmpc'; do
+    'C-f rmpc' 'C-s sisyphus.sh --direct' 'C-v nvim'; do
     key=${spec%% *}; marker=${spec#* }
     grep -q "^bind $key display-popup" "$conf" || \
       fail "prefix+$key legacy display-popup binding missing (<3.8 fallback)"
@@ -168,6 +168,12 @@ test_floating_pane_bindings() {
   done
   grep -qE 'bind C-l new-pane .*LG_CONFIG_FILE' "$conf" || \
     fail 'prefix+C-l floating pane must assemble LG_CONFIG_FILE'
+  grep -qF "bind C-v new-pane -x 90% -y 90% -X 5% -Y 5% -c '#{pane_current_path}'" "$conf" || \
+    fail 'prefix+C-v floating pane must preserve geometry and pane cwd'
+  grep -qE 'bind C-v new-pane .*command -v nvim .*exec nvim -c .*nnoremap q :qa<CR>.*Telescope find_files' "$conf" || \
+    fail 'prefix+C-v floating pane must preserve guarded direct nvim search startup'
+  ! grep 'bind C-v new-pane' "$conf" | grep -q 'new-session' || \
+    fail 'prefix+C-v floating pane must not start a nested tmux session'
   grep -qF 'join-pane -h -t !' "$conf" || \
     fail 'prefix+V horizontal join missing'
   grep -qF 'join-pane -v -t !' "$conf" || \
@@ -181,6 +187,27 @@ test_floating_pane_bindings() {
     fail 'floating backdrop fill-character takeover missing'
   ! grep -q 'bind C-p' "$conf" || \
     fail 'prefix+C-p ipython binding should be removed'
+}
+
+test_sisyphus_direct() {
+  local tmp vault
+  tmp="$(mktemp -d)"
+  vault="$tmp/home/Documents/Obsidian/sisyphus"
+  mkdir -p "$vault" "$tmp/bin"
+  : > "$vault/sisyphus.md"
+  printf '#!/usr/bin/env bash\npwd > "%s/nvim.cwd"; printf "%%s\n" "$@" > "%s/nvim.args"\n' \
+    "$tmp" "$tmp" > "$tmp/bin/nvim"
+  printf '#!/usr/bin/env bash\nprintf "%%s\n" "$@" > "%s/tmux.args"\n' \
+    "$tmp" > "$tmp/bin/tmux"
+  chmod +x "$tmp/bin/nvim" "$tmp/bin/tmux"
+  HOME="$tmp/home" PATH="$tmp/bin:$PATH" \
+    bash "$ROOT/home/.tmux/scripts/sisyphus.sh" --direct
+  [ ! -e "$tmp/tmux.args" ] || fail 'sisyphus --direct must not start a nested tmux session'
+  [ "$(cat "$tmp/nvim.cwd")" = "$vault" ] || fail 'sisyphus --direct launched nvim outside the vault'
+  grep -qxF -- '-c' "$tmp/nvim.args" || fail 'sisyphus --direct lost nvim -c'
+  grep -qxF 'nnoremap q :wqa<CR>' "$tmp/nvim.args" || fail 'sisyphus --direct lost q mapping'
+  grep -qxF "$vault/sisyphus.md" "$tmp/nvim.args" || fail 'sisyphus --direct opened the wrong note'
+  rm -rf "$tmp"
 }
 
 # palette neovim 提取契约：project.nvim 的 write_history 写单行紧凑 JSON
@@ -469,6 +496,7 @@ test_opencode_v2_session_title
 test_opencode_v2_page_keys
 test_palette_binding
 test_floating_pane_bindings
+test_sisyphus_direct
 test_palette_neovim_extraction
 test_palette_empty_state
 test_palette_directory_flow
