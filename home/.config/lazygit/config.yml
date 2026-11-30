@@ -25,6 +25,8 @@ git:
 
 keybinding:
   universal:
+    edit: [e, o]
+    openFile: <disabled>
     cycleDiffRenderers: '|'
     cycleDiffRenderersReverse: '<disabled>'
 
