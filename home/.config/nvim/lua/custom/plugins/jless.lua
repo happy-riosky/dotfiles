@@ -1,6 +1,6 @@
 -- jless.nvim: read .json/.jsonl as humans — collapsible tree powered by a
--- patched jless (string values render raw, no quotes/escapes). Takes over
--- *.json and *.jsonl.
+-- patched jless (string values render raw, no quotes/escapes). Files open as
+-- raw text by default; <leader>tj toggles the current file's rendered view.
 -- Keys inside a view: jkhl move/expand, c/e deep collapse/expand, / ? search,
 -- yv raw value, yq jq path, yy folded value, R re-render at window width,
 -- q quit. :JlessView <file> opens any JSON/JSONL file this way.
@@ -9,7 +9,8 @@
 
 vim.pack.add { 'https://github.com/wusche1/jless.nvim' }
 
-require('jless').setup { pattern = { '*.json', '*.jsonl' } }
+local jless = require 'jless'
+jless.setup { pattern = false }
 
 -- Cursor bridge: the plugin syncs the cursor one-way only (after each
 -- forwarded key, the nvim cursor snaps onto jless's focused ▶/▼ row), so
@@ -26,6 +27,19 @@ local jview = require 'jless.view'
 local orig_open = jview.open
 jview.open = function(file, buf, opts, jless_bin)
   orig_open(file, buf, opts, jless_bin)
+  vim.b[buf].jless_view = true
+
+  -- Automatic BufReadCmd is disabled, so preserve R's :edit-based re-render
+  -- with a one-shot handler for this file only.
+  local orig_r = vim.fn.maparg('R', 'n', false, true).callback
+  vim.keymap.set('n', 'R', function()
+    vim.api.nvim_create_autocmd('BufReadCmd', {
+      pattern = file,
+      once = true,
+      callback = function(ev) jless.view(file, ev.buf) end,
+    })
+    orig_r()
+  end, { buffer = buf })
 
   local pending, chasing, last_focus, misses, steps, last_seen_row = nil, false, nil, 0, 0, nil
 
@@ -108,3 +122,24 @@ jview.open = function(file, buf, opts, jless_bin)
     end,
   })
 end
+
+local function toggle()
+  local buf = vim.api.nvim_get_current_buf()
+  local file = vim.api.nvim_buf_get_name(buf)
+  if not file:match '%.jsonl?$' then
+    return vim.notify('jless: current buffer is not a JSON/JSONL file', vim.log.levels.WARN)
+  end
+
+  if vim.b[buf].jless_view then
+    vim.api.nvim_buf_delete(buf, { force = true })
+    vim.cmd.edit(vim.fn.fnameescape(file))
+    return
+  end
+
+  if vim.bo[buf].modified then
+    return vim.notify('jless: save the file before rendering', vim.log.levels.WARN)
+  end
+  jless.view(file, buf)
+end
+
+vim.keymap.set('n', '<leader>tj', toggle, { desc = '[T]oggle [J]less render' })
