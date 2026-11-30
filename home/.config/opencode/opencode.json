@@ -16,14 +16,6 @@
     }
   },
   "model": "kimi-code-plan-global/kimi-for-coding",
-  "agent": {
-    "build": {
-      "color": "secondary"
-    },
-    "plan": {
-      "color": "primary"
-    }
-  },
   "provider": {
     "pytrio": {
       "name": "pytrio",
