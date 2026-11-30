@@ -44,7 +44,11 @@ export default Plugin.define({
     const handle = async (event) => {
       const data = event.data
       const sessionID = data.sessionID
-      if (event.type === "session.idle") {
+      if (
+        event.type === "session.execution.succeeded" ||
+        event.type === "session.execution.failed" ||
+        event.type === "session.execution.interrupted"
+      ) {
         const session = await getSession(sessionID)
         if (session?.parentID) return
         await send(`opencode-${sessionID}`, "Round finished", session?.title)
@@ -66,7 +70,13 @@ export default Plugin.define({
     void (async () => {
       try {
         const events = ctx.event.subscribe({
-          types: ["session.idle", "permission.asked", "session.tool.input.started"],
+          types: [
+            "session.execution.succeeded",
+            "session.execution.failed",
+            "session.execution.interrupted",
+            "permission.asked",
+            "session.tool.input.started",
+          ],
           signal: controller.signal,
         })
         for await (const event of events) await handle(event)
