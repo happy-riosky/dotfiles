@@ -1,6 +1,6 @@
-// Follow tinty with a fixed v2 theme name. OpenCode v2 watches custom theme
-// files, so replacing tinty-current.json is enough; the v1 install/set API
-// no longer exists. OCV has separate config/data roots but shares this code.
+// Follow tinty with a fixed v2 theme name. OpenCode v2 rediscovers custom
+// themes on SIGUSR2; emit the local event when this client's scheme changes.
+// OCV has separate config/data roots but shares this code.
 
 import fs from "node:fs"
 import path from "node:path"
@@ -189,8 +189,13 @@ export function applyTheme(product, state = {}) {
 
   const activeConfigDir = process.env.OPENCODE_CONFIG_DIR || `${configRoot()}/${product}`
   const themesDir = `${activeConfigDir}/themes`
+  const changed = state.applied !== key
   writeIfChanged(path.join(themesDir, `${THEME_NAME}.json`), text)
   state.applied = key
+  // Each client tracks its own scheme: another client may already have written
+  // the shared file, but this client still needs to rediscover its contents.
+  // Emit locally so OCV builds without this listener are not terminated.
+  if (changed) process.emit("SIGUSR2")
 
   if (scheme) {
     const base = scheme.name.slice(0, -4)

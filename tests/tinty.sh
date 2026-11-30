@@ -356,6 +356,52 @@ test_herdr_preserves_user_config() {
   [ ! -e "$app/settings.error" ] || fail 'Herdr GUI hook created settings.error'
 }
 
+test_opencode_theme_refresh() {
+  # v2 只在启动及 SIGUSR2 时重新扫描自定义主题。首次应用与本客户端的
+  # 配色变化必须触发本进程刷新；相同配色的轮询不得重复触发。
+  command -v node >/dev/null 2>&1 || return 0
+  local data="$TMP_ROOT/opencode-data" config="$TMP_ROOT/opencode-config"
+  local active="$TMP_ROOT/opencode-active"
+  fake_scheme "$data"
+  mkdir -p "$active" "$config/tinted-theming/tinty"
+  XDG_DATA_HOME="$data" XDG_CONFIG_HOME="$config" OPENCODE_CONFIG_DIR="$active" \
+    node --input-type=module -e '
+import fs from "node:fs"
+import { applyTheme } from "'"$(pwd)"'/home/.config/opencode/tui-plugins/tinty-theme/theme.js"
+
+let refreshes = 0
+const onRefresh = () => { refreshes++ }
+process.on("SIGUSR2", onRefresh)
+try {
+  const state = {}
+  if (!applyTheme("opencode", state)) throw new Error("initial theme was not generated")
+  if (refreshes !== 1) throw new Error(`initial apply emitted ${refreshes} refreshes, want 1`)
+
+  applyTheme("opencode", state)
+  if (refreshes !== 1) throw new Error("unchanged theme triggered another refresh")
+
+  // 另一个已经运行的客户端仍记得旧 accent。即使本客户端先写好了
+  // 共享文件，它自己的下一次轮询也必须刷新，不能因文件相同而跳过。
+  const peer = { applied: state.applied }
+  fs.writeFileSync(`${process.env.XDG_CONFIG_HOME}/tinted-theming/tinty/accent-slot`, "0e\n")
+  applyTheme("opencode", state)
+  if (refreshes !== 2) throw new Error(`accent change emitted ${refreshes} total refreshes, want 2`)
+  applyTheme("opencode", peer)
+  if (refreshes !== 3) throw new Error(`peer after shared write emitted ${refreshes} total refreshes, want 3`)
+  applyTheme("opencode", peer)
+  if (refreshes !== 3) throw new Error("unchanged peer theme triggered another refresh")
+
+  const file = `${process.env.OPENCODE_CONFIG_DIR}/themes/tinty-current.json`
+  const theme = JSON.parse(fs.readFileSync(file, "utf8"))
+  if (theme.theme.accent.dark !== "#24000e" || theme.theme.accent.light !== "#24000e") {
+    throw new Error("generated theme did not follow the changed accent")
+  }
+} finally {
+  process.off("SIGUSR2", onRefresh)
+}
+' || fail 'tinty theme does not notify every v2 client when its scheme changes'
+}
+
 test_opencode_prune() {
   # tinty-theme.js 的 stale 主题文件判定：legacy 名与同 scheme 其他 accent
   # 判 stale；同前缀延伸的 scheme（tango vs tango-adapted，上游真实存在的
@@ -418,6 +464,7 @@ test_herdr_atomic_failure
 test_herdr_preserves_user_config
 test_generate_accent
 test_tmux_hook_accent
+test_opencode_theme_refresh
 test_opencode_prune
 test_opencode_build_theme
 printf 'tinty integration tests passed\n'
