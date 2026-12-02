@@ -33,7 +33,7 @@ keybinding:
 customCommands:
   - context: 'files'
     description: 'Generate commit message with Ollama'
-    command: "msg=$(~/.local/bin/ai-git-commit-message) && git commit --edit --message \"$msg\n\n# :wq 提交 · 清空后 :wq 或 :cq 放弃\""
+    command: "msg=$(~/.local/bin/ai-git-commit-message) && git commit --edit --message \"$msg\n\n# :wq to commit; empty the message and :wq, or use :cq to abort\""
     output: 'terminal'
   - context: 'worktrees'
     description: 'Copy worktree path to clipboard'
