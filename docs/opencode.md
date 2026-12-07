@@ -16,7 +16,7 @@ TUI 设置仍属于客户端，不意味着它需要独立的数据服务。
   [theming.md](theming.md)。
 - ECC 模型覆写规则与操作步骤由
   [`manual/opencode-overrides/README.md`](../manual/opencode-overrides/README.md) 持有。
-- 本机 Otty 等私有插件和升级备份不进入公开仓库。
+- 本机私有插件和升级备份不进入公开仓库。
 
 ## 不要隐藏兼容性警告
 

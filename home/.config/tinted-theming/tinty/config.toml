@@ -6,14 +6,12 @@ default-scheme = "base16-catppuccin-frappe"
 default-cycle-ring = "default"
 
 # hooks 跟随 scheme：delta 渲染 <data>/delta-scheme-colors.gitconfig（受管
-# darwin git config include 引用）；otty 渲染 ~/.config/otty/themes/
-# tinty.ottytheme（theme 键由机器本地 otty-cli 设置，不入库）；tmux 渲染
-# <data>/tmux-power-colors.conf（@tmux_power_* 色槽，vendored tmux-power
-# 引用，apply 时热加载）；herdr-app 渲染 ~/.config/herdr-app/themes/tinty.json
-# （GUI 原生文件监听热更新）。bash 显式调用免 exec 位。见 docs/theming.md
+# darwin git config include 引用）；tmux 渲染 <data>/tmux-power-colors.conf
+# （@tmux_power_* 色槽，vendored tmux-power 引用，apply 时热加载）；
+# herdr-app 渲染 ~/.config/herdr-app/themes/tinty.json（GUI 原生文件监听
+# 热更新）。bash 显式调用免 exec 位。见 docs/theming.md
 hooks = [
 	'bash "$HOME"/.config/tinted-theming/tinty/hooks/delta.sh',
-	'bash "$HOME"/.config/tinted-theming/tinty/hooks/otty.sh',
 	'bash "$HOME"/.config/tinted-theming/tinty/hooks/tmux.sh',
 	'bash "$HOME"/.config/tinted-theming/tinty/hooks/herdr-app.sh',
 ]
