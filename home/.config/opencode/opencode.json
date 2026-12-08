@@ -16,100 +16,151 @@
     }
   },
   "model": "kimi-code-plan-global/kimi-for-coding",
-  "provider": {
+  "providers": {
     "pytrio": {
       "name": "pytrio",
-      "npm": "@ai-sdk/openai-compatible",
-      "options": {
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
         "baseURL": "https://newapi.pytrio.asia/v1"
       },
       "models": {
         "deepseek-v4-pro": {
           "name": "deepseek-v4-pro",
-          "options": {
+          "settings": {
             "reasoningEffort": "high"
           },
-          "variants": {
-            "medium": {
-              "reasoningEffort": "medium"
+          "variants": [
+            {
+              "id": "medium",
+              "settings": {
+                "reasoningEffort": "medium"
+              }
             },
-            "high": {
-              "reasoningEffort": "high"
+            {
+              "id": "high",
+              "settings": {
+                "reasoningEffort": "high"
+              }
             },
-            "xhigh": {
-              "reasoningEffort": "xhigh"
+            {
+              "id": "xhigh",
+              "settings": {
+                "reasoningEffort": "xhigh"
+              }
             }
-          }
+          ]
         },
         "kimi-for-coding": {
           "name": "kimi-for-coding",
-          "options": {
+          "settings": {
             "reasoningEffort": "high"
           },
-          "variants": {
-            "medium": {
-              "reasoningEffort": "medium"
+          "variants": [
+            {
+              "id": "medium",
+              "settings": {
+                "reasoningEffort": "medium"
+              }
             },
-            "high": {
-              "reasoningEffort": "high"
+            {
+              "id": "high",
+              "settings": {
+                "reasoningEffort": "high"
+              }
             },
-            "xhigh": {
-              "reasoningEffort": "xhigh"
+            {
+              "id": "xhigh",
+              "settings": {
+                "reasoningEffort": "xhigh"
+              }
             }
-          }
+          ]
         },
         "k3.1-pro": {
           "name": "k3.1-pro",
-          "options": {
+          "settings": {
             "reasoningEffort": "high"
           },
-          "variants": {
-            "medium": {
-              "reasoningEffort": "medium"
+          "variants": [
+            {
+              "id": "medium",
+              "settings": {
+                "reasoningEffort": "medium"
+              }
             },
-            "high": {
-              "reasoningEffort": "high"
+            {
+              "id": "high",
+              "settings": {
+                "reasoningEffort": "high"
+              }
             },
-            "xhigh": {
-              "reasoningEffort": "xhigh"
+            {
+              "id": "xhigh",
+              "settings": {
+                "reasoningEffort": "xhigh"
+              }
             }
-          }
+          ]
         },
         "deepseek-flash": {
           "name": "deepseek-flash",
-          "options": {
+          "settings": {
             "reasoningEffort": "high"
           }
         },
         "kimi-for-coding-highspeed": {
           "name": "kimi-for-coding-highspeed",
-          "options": {
+          "settings": {
             "reasoningEffort": "high"
           }
         },
         "k3": {
           "name": "k3",
-          "options": {
+          "settings": {
             "reasoningEffort": "high"
           }
         },
         "k3-256k": {
           "name": "k3-256k",
-          "options": {
+          "settings": {
             "reasoningEffort": "high"
           }
         },
         "k3.1-pro-highspeed": {
           "name": "k3.1-pro-highspeed",
-          "options": {
+          "settings": {
             "reasoningEffort": "high"
           }
         },
         "qwen/qwen3.8-27b": {
           "name": "qwen/qwen3.8-27b",
-          "options": {
+          "settings": {
             "reasoningEffort": "high"
           }
+        },
+        "gpt-5.6-sol": {
+          "name": "gpt-5.6-sol",
+          "package": "@opencode/ai/providers/openai-compatible/responses"
+        },
+        "gpt-6-luna": {
+          "name": "gpt-6-luna",
+          "package": "@opencode/ai/providers/openai-compatible/responses"
+        },
+        "gpt-6.1-sol": {
+          "name": "gpt-6.1-sol",
+          "package": "@opencode/ai/providers/openai-compatible/responses"
+        },
+        "gpt-6.1-terra": {
+          "name": "gpt-6.1-terra",
+          "package": "@opencode/ai/providers/openai-compatible/responses"
+        },
+        "gpt-6.2-sol": {
+          "name": "gpt-6.2-sol",
+          "package": "@opencode/ai/providers/openai-compatible/responses"
+        },
+        "gpt-reserve": {
+          "name": "gpt-reserve",
+          "package": "@opencode/ai/providers/openai-compatible/responses"
         }
       }
     }
