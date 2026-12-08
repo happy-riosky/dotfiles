@@ -495,7 +495,8 @@ do
   vim.pack.add(telescope_plugins)
 
   -- See `:help telescope` and `:help telescope.setup()`
-  local default_buffer_previewer_maker = require('telescope.config').values.buffer_previewer_maker
+  local telescope_defaults = require('telescope.config').values
+  local default_buffer_previewer_maker = telescope_defaults.buffer_previewer_maker
   require('telescope').setup {
     -- You can put your default mappings / updates / etc. in here
     --  All the info you're looking for is in `:help telescope.setup()`
@@ -504,6 +505,7 @@ do
     -- zsh vicmd history-substring-search bindings in ~/.zshrc. Result
     -- selection stays on <Up>/<Down>/<C-n>/<C-p>.
     defaults = {
+      vimgrep_arguments = vim.list_extend(vim.deepcopy(telescope_defaults.vimgrep_arguments), { '--no-ignore-parent' }),
       buffer_previewer_maker = function(filepath, bufnr, opts)
         local snacks = require 'snacks'
         if snacks.image.config.enabled ~= false then
