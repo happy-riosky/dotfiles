@@ -109,6 +109,50 @@ test_prefix_dot_renumber_binding() {
     fail 'prefix+. occupied branch must park at :999 then insert with -b'
 }
 
+test_merge_window() (
+  local script="$ROOT/home/.tmux/scripts/merge-window.sh"
+  grep -qF "Merge Left' L {" "$ROOT/home/.tmux.conf" && \
+    grep -qF "Merge Right' R {" "$ROOT/home/.tmux.conf" && \
+    grep -qF 'Respawn P {' "$ROOT/home/.tmux.conf" || \
+    fail 'prefix+< menu must bind Merge Left/Right to L/R and Respawn to P'
+  command -v tmux >/dev/null || { echo 'SKIP: merge window integration test requires tmux'; return; }
+
+  local socket="dotfiles-merge-test-$$" session left source right before
+  test_tmux() { tmux -L "$socket" -f /dev/null "$@"; }
+  trap 'test_tmux kill-server >/dev/null 2>&1 || true' EXIT
+  session=$(test_tmux new-session -dP -F '#{session_id}' -s merge -x 100 -y 30 'sleep 60')
+  left=$(test_tmux display-message -pt "$session:" '#{window_id}')
+  source=$(test_tmux new-window -dP -F '#{window_id}' -t "$session:5" 'sleep 60')
+  right=$(test_tmux new-window -dP -F '#{window_id}' -t "$session:9" 'sleep 60')
+  test_tmux split-window -d -t "$source" 'sleep 60'
+  test_tmux set-option -t "$session" renumber-windows on
+  test_tmux select-window -t "$source"
+  before=$({ test_tmux list-panes -t "$left" -F '#{pane_id}:#{pane_pid}';
+             test_tmux list-panes -t "$source" -F '#{pane_id}:#{pane_pid}'; } | sort)
+  run_merge() {
+    bash "$script" "$(test_tmux display-message -p '#{socket_path}')" "$session" "$@"
+  }
+
+  run_merge "$source" left || fail 'merge into previous window failed'
+  [ "$(test_tmux list-panes -t "$left" -F '#{pane_id}:#{pane_pid}' | sort)" = "$before" ] || \
+    fail 'merge must preserve all pane IDs and processes'
+  [ "$(test_tmux list-windows -t "$session" -F '#{window_id}')" = "$(printf '%s\n' "$left" "$right")" ] || \
+    fail 'merge must remove only the emptied source window'
+  [ "$(test_tmux display-message -pt "$session:" '#{window_id}')" = "$left" ] || \
+    fail 'merge must select the destination window'
+  run_merge "$left" left || fail 'merging left at the first window should be a no-op'
+  run_merge "$right" right || fail 'merging right at the last window should be a no-op'
+  [ "$(test_tmux list-panes -t "$left" -F '#{pane_id}:#{pane_pid}' | sort)" = "$before" ] || \
+    fail 'merge must not wrap around'
+
+  before=$( { printf '%s\n' "$before"; test_tmux list-panes -t "$right" -F '#{pane_id}:#{pane_pid}'; } | sort)
+  run_merge "$left" right || fail 'merge into next window failed'
+  [ "$(test_tmux list-panes -t "$right" -F '#{pane_id}:#{pane_pid}' | sort)" = "$before" ] || \
+    fail 'merge right must preserve all pane IDs and processes'
+  [ "$(test_tmux list-windows -t "$session" -F '#{window_id}')" = "$right" ] || \
+    fail 'merge right must remove the emptied source window'
+)
+
 # prefix+C-k 命令面板契约：经受管 palette.sh 启动；gh-dash 在选定仓库 cwd
 # 交给 gd 原生解析 remote，yazi/lazygit 同享 recentrepos；收尾必须
 # destroy-unattached（防 prefix+d 泄漏游离会话）。tmux >= 3.8 双绑定：非模态
@@ -502,6 +546,7 @@ test_palette_empty_state
 test_palette_directory_flow
 test_palette_pins
 test_prefix_dot_renumber_binding
+test_merge_window
 test_relative_shift_bindings
 test_no_comma_style_inside_conditional
 printf 'tmux integration tests passed\n'
