@@ -164,5 +164,14 @@
         }
       }
     }
+  },
+  "mcp": {
+    "servers": {
+      "vibe-annotations": {
+        "type": "remote",
+        "url": "http://127.0.0.1:3846/mcp",
+        "disabled": true
+      }
+    }
   }
 }
