@@ -519,7 +519,9 @@ do
         },
       },
     },
-    -- pickers = {}
+    pickers = {
+      find_files = { no_ignore_parent = true },
+    },
     extensions = {
       ['ui-select'] = { require('telescope.themes').get_dropdown() },
     },
