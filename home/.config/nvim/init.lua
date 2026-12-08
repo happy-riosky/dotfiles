@@ -506,9 +506,25 @@ do
     defaults = {
       buffer_previewer_maker = function(filepath, bufnr, opts)
         local snacks = require 'snacks'
-        if snacks.image.config.enabled ~= false and snacks.image.supports_file(filepath) then
-          snacks.image.buf.attach(bufnr, { src = require('telescope.utils').path_expand(filepath) })
-          return
+        if snacks.image.config.enabled ~= false then
+          if snacks.image.supports_file(filepath) then
+            snacks.image.buf.attach(bufnr, { src = require('telescope.utils').path_expand(filepath) })
+            return
+          end
+          -- Render SVG only in the preview; opening the file still edits its source.
+          if vim.fn.fnamemodify(filepath, ':e'):lower() == 'svg' then
+            snacks.image.terminal.detect(function()
+              if not vim.api.nvim_buf_is_valid(bufnr) then return end
+              if snacks.image.supports_terminal() then
+                local src = require('telescope.utils').path_expand(filepath)
+                snacks.image.placement.clean(bufnr)
+                snacks.image.placement.new(bufnr, src, { conceal = true, auto_resize = true })
+              else
+                default_buffer_previewer_maker(filepath, bufnr, opts)
+              end
+            end)
+            return
+          end
         end
         default_buffer_previewer_maker(filepath, bufnr, opts)
       end,
