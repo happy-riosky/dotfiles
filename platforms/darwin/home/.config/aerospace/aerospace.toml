@@ -71,6 +71,7 @@ gaps.outer.right =      0
     alt-minus = 'resize smart -50'
     alt-equal = 'resize smart +50'
     alt-shift-equal = 'balance-sizes'
+    alt-0 = 'balance-sizes'
 
     alt-a = 'workspace A'
     alt-b = 'workspace B'
