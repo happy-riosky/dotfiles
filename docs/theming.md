@@ -32,6 +32,16 @@ init/apply，而不是再增加一个启动恢复入口。
 凭前景和 ANSI 色变化判断刷新完整。远端控制、socket 不可达及 stdin 回退的处理
 以 tinty 配置中的 kitty hook 为准。
 
+### tmux 内置 theme 色名
+
+tinted-tmux 与 vendored tmux-power 只覆盖状态栏、pane 边框、mode 等常规选项；
+tmux 3.8 的树模式（choose-tree 列表项、预览标签、info/帮助视图）以及 copy-mode
+高亮、pane scrollbar 等自绘 UI 仍使用内置色名（`themeblack`…`thememagenta`），
+默认解析为固定的 256 色近似而非终端调色板。tinty 的 tmux hook 因此把这些色名
+映射到 base16 槽位；明暗两套 server option 写同值，避免依赖会被 tmux 缓存的
+客户端明暗探测（见下文 gh-dash 的 OSC 11 缓存问题）。旧 tmux 没有这些选项时
+为静默 no-op。
+
 ### gh-dash
 
 PR/issue 正文的明暗由终端背景探测决定，不由 UI 主题色决定。tmux 对 OSC 11

@@ -112,7 +112,7 @@ test_generate_accent() {
 test_tmux_hook_accent() {
   local bin="$TMP_ROOT/fake-bin" xdg="$TMP_ROOT/tmux-xdg" cfg="$TMP_ROOT/tmux-cfg" out
   local -a env_args=()
-  local line slot r g b
+  local line slot r g b pair name value
   # 假 tmux：热加载探测失败即跳过，绝不触碰本机运行中的 server
   mkdir -p "$bin"
   printf '#!/usr/bin/env sh\nexit 1\n' > "$bin/tmux"
@@ -145,6 +145,18 @@ test_tmux_hook_accent() {
     fail 'tmux hook: theme slot did not follow 0e accent'
   grep -q 'set -g @tmux_power_g0 "#100000"' "$out" || fail 'tmux hook: g0 slot drifted'
   grep -q 'set -g @tmux_power_g4 "#150000"' "$out" || fail 'tmux hook: g4 slot drifted'
+  # tmux 内置 theme 色名映射：light/dark 两套同值，槽位语义固定（见 hook 文件头）
+  for pair in black:100000 white:170000 light-grey:140000 dark-grey:120000 \
+    green:210000 yellow:20000a red:180000 blue:230000 cyan:220000 \
+    magenta:24000e
+  do
+    name="${pair%%:*}"
+    value="${pair##*:}"
+    grep -qxF "set -s -q light-theme-$name \"#$value\"" "$out" || \
+      fail "tmux hook: light-theme-$name mapping missing or wrong"
+    grep -qxF "set -s -q dark-theme-$name \"#$value\"" "$out" || \
+      fail "tmux hook: dark-theme-$name mapping missing or wrong"
+  done
 
   # 无 accent-slot：theme 槽回 base0A（历史行为）
   rm -f "$cfg/tinted-theming/tinty/accent-slot"

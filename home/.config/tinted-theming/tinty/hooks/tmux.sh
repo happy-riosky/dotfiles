@@ -14,6 +14,16 @@
 #   g4    = base05（状态栏前景）
 # 海拔槽由 scheme 设计师调好，深浅 scheme 天然和谐；不做混色。
 # prefix 反色指示由 vendored tmux-power 的 [PATCH] 段实现（最左块反色）。
+# 另把 tmux 内置 theme 色名（themeblack…thememagenta）映射到 base16 槽：
+# tmux 3.8 的树模式（choose-tree 列表/预览/info/帮助）与 copy-mode 高亮、
+# scrollbar 等自绘 UI 用这些色名，默认按 light-theme-*/dark-theme-* 解析为
+# 固定 256 色近似，不经过终端调色板、不随 tinty。明暗两套写同值：客户端
+# 明暗探测（OSC 11）会被 tmux 缓存而滞后（同 docs/theming.md「gh-dash」），
+# 同值即不依赖探测，唯一真源是当前 scheme。槽位语义：
+#   black→base00  white→base07  light-grey→base04  dark-grey→base02
+#   green→base0B  yellow→base0A  red→base08  blue→base0D  cyan→base0C
+#   magenta→base0E
+# 旧 tmux 无这些 server option 时 -q 静默 no-op。
 # 缺 env 即静默退出保留旧产物。成功零输出；槽位语义见 docs/theming.md。
 set -euo pipefail
 
@@ -51,6 +61,14 @@ hex() {
 	printf '#%02x%02x%02x' "$1" "$2" "$3"
 }
 
+# base16 槽 → "#rrggbb"（校验范围，缺槽位返回非零）
+slot_hex() {
+	local v r g b
+	v="$(rgb "$1")" || return 1
+	read -r r g b <<<"$v"
+	hex "$r" "$g" "$b"
+}
+
 [ -n "${TINTY_SCHEME_ID:-}" ] || exit 0
 p00="$(rgb 00)" || exit 0
 p01="$(rgb 01)" || exit 0
@@ -66,12 +84,27 @@ read -r e3_r e3_g e3_b <<<"$p03"
 read -r fg_r fg_g fg_b <<<"$p05"
 read -r ac_r ac_g ac_b <<<"$pac"
 
+# tmux 内置 theme 色名 → base16 槽（明细见文件头）。先全部取色再拼装：
+# 缺槽位视为 env 异常，整段退出，不写半截产物。
+theme_map=(
+	black:00 white:07 light-grey:04 dark-grey:02 green:0B
+	yellow:0A red:08 blue:0D cyan:0C magenta:0E
+)
+theme_conf=
+for entry in "${theme_map[@]}"; do
+	name="${entry%%:*}"
+	value="$(slot_hex "${entry##*:}")" || exit 0
+	theme_conf+="set -s -q light-theme-${name} \"${value}\""$'\n'
+	theme_conf+="set -s -q dark-theme-${name} \"${value}\""$'\n'
+done
+
 mkdir -p "$data_dir"
 {
 	printf '%s\n' "# _tinty_scheme: $TINTY_SCHEME_ID"
 	printf '%s\n' '# 由 ~/.config/tinted-theming/tinty/hooks/tmux.sh 渲染（tinty'
 	printf '%s\n' '# apply/init 自动重写）；@tmux_power_* 供 vendored'
-	printf '%s\n' '# ~/.tmux/scripts/tmux-power.tmux 引用；槽位映射见'
+	printf '%s\n' '# ~/.tmux/scripts/tmux-power.tmux 引用；theme* 色名映射为 tmux'
+	printf '%s\n' '# server option（树模式/copy-mode 等自绘 UI）；槽位映射见'
 	printf '%s\n' '# docs/theming.md。'
 	printf 'set -g @tmux_power_theme "%s"\n' "$(hex "$ac_r" "$ac_g" "$ac_b")"
 	printf 'set -g @tmux_power_g0 "%s"\n' "$(hex "$bg_r" "$bg_g" "$bg_b")"
@@ -79,6 +112,7 @@ mkdir -p "$data_dir"
 	printf 'set -g @tmux_power_g2 "%s"\n' "$(hex "$e2_r" "$e2_g" "$e2_b")"
 	printf 'set -g @tmux_power_g3 "%s"\n' "$(hex "$e3_r" "$e3_g" "$e3_b")"
 	printf 'set -g @tmux_power_g4 "%s"\n' "$(hex "$fg_r" "$fg_g" "$fg_b")"
+	printf '%s' "$theme_conf"
 } >"$out"
 
 # 旧状态栏配色产物清理（历史残留，新体系弃用）
