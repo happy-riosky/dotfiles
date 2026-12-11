@@ -11,7 +11,11 @@ TUI 设置仍属于客户端，不意味着它需要独立的数据服务。
 
 ## 配置与维护入口
 
-- 官方配置和 TUI 配置分别由 `home/.config/opencode/` 中的文件持有。
+- 官方配置由 `home/.config/opencode/` 中的文件持有；客户端配置只使用 V2 的
+  `cli.json`，V1 的 `tui.json` 已移除，不再保留迁移源。
+- `cli.json` 由 OpenCode 以 temp + rename 原子重写，软链会被顶回实体文件；
+  黄金副本放在 [`manual/opencode-cli/`](../manual/opencode-cli/README.md)，
+  改动后手工同步。文件丢失时用副本恢复，不依赖自动迁移。
 - tinty 跟随机制由 `tui-plugins/tinty-theme/` 持有，设计边界见
   [theming.md](theming.md)。
 - ECC 模型覆写规则与操作步骤由

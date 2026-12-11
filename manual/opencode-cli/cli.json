@@ -8,6 +8,7 @@
     "mode": "light"
   },
   "keybinds": {
+    "session.verbosity.cycle": "<leader>v",
     "session.rename": "none",
     "session.delete": "none",
     "session.pin.toggle": "none",
@@ -31,7 +32,9 @@
     "sidebar": "auto",
     "scrollbar": false,
     "thinking": "hide",
-    "image_preview": true
+    "image_preview": true,
+    "verbosity": "low",
+    "grouping": "auto"
   },
   "animations": true,
   "vim": true,
