@@ -521,6 +521,120 @@ test_relative_shift_bindings() {
 
 # zen 生命周期契约测试已拆至 tests/tmux-zen.sh（需 tmux 运行时，缺失时跳过）。
 
+# prefix+C-w 布局选择契约：经受管 layout.sh 的 popup 启动；即焚 switcher
+# 类（同 C-j/T）不做 3.8 new-pane 双绑定——select-layout 必须作用于外层
+# 窗口；列表覆盖 stock M-1..M-7 全部七个布局；选择后显式 -t 弹窗内
+# runtime 解析的当前窗口。
+test_layout_picker_binding() {
+  local conf="$ROOT/home/.tmux.conf" script="$ROOT/home/.tmux/scripts/layout.sh" name
+  grep -q '^bind C-w display-popup' "$conf" || \
+    fail 'prefix+C-w layout popup binding missing'
+  grep -qF "~/.tmux/scripts/layout.sh" "$conf" || \
+    fail 'prefix+C-w must launch the managed layout script'
+  ! grep -qE 'bind C-w new-pane' "$conf" || \
+    fail 'prefix+C-w must stay a popup switcher (no 3.8 floating pane binding)'
+  if grep -A2 '^bind C-w display-popup' "$conf" | grep -qE '^ *-[wh] '; then
+    fail 'layout popup must inherit the stock popup size (same as prefix+C-j)'
+  fi
+  for name in even-horizontal even-vertical main-horizontal main-vertical \
+    tiled main-horizontal-mirrored main-vertical-mirrored; do
+    grep -q "$name" "$script" || fail "layout.sh is missing the $name entry"
+  done
+  grep -qF "display-message -p '#{window_id}'" "$script" || \
+    fail 'layout.sh must resolve the current window at popup runtime'
+  grep -qF 'select-layout -t "$win"' "$script" || \
+    fail 'layout.sh must select-layout with the explicit -t window'
+  grep -qF 'command -v fzf' "$script" || \
+    fail 'layout.sh must guard fzf availability'
+  grep -qF 'noinfo' "$script" || \
+    fail 'layout picker must hide the preview scroll-offset info (noinfo)'
+  grep -qF '#{window_panes}' "$script" || \
+    fail 'layout preview must read the live pane count'
+  grep -qF 'main-pane-height' "$script" || \
+    fail 'layout preview must read main-pane-height (non-even main-* sizing)'
+  grep -qF 'main-pane-width' "$script" || \
+    fail 'layout preview must read main-pane-width (non-even main-* sizing)'
+}
+
+# 布局选择行为契约：fake fzf/tmux 桩驱动真实 layout.sh——fzf 输出所选行
+# （裸布局名），Enter 应用所选布局到 display-message 解析出的窗口；
+# fzf 取消（130）静默退出、只留窗口探测不得触碰布局；--preview 按
+# FZF_PREVIEW_LINES/COLUMNS 把示意图铺满窗格（行数贴合、顶边横贯全宽），
+# 各布局互异。
+test_layout_picker_flow() {
+  local tmp
+  tmp="$(mktemp -d)"
+  mkdir -p "$tmp/bin"
+  cat > "$tmp/bin/fzf" <<EOF
+#!/usr/bin/env bash
+cat > "$tmp/fzf.stdin"
+[ "\${FZF_FAIL:-0}" = 1 ] && exit 130
+printf '%s\n' "\${FZF_SELECTION:-}"
+EOF
+  cat > "$tmp/bin/tmux" <<EOF
+#!/usr/bin/env bash
+printf '%s\n' "\$*" >> "$tmp/tmux.args"
+case "\$*" in
+  "display-message -p #{window_id}") printf '@7\n' ;;
+esac
+EOF
+  chmod +x "$tmp/bin/fzf" "$tmp/bin/tmux"
+
+  FZF_SELECTION=tiled \
+    PATH="$tmp/bin:$PATH" bash "$ROOT/home/.tmux/scripts/layout.sh"
+  [ "$(tail -n 1 "$tmp/tmux.args")" = 'select-layout -t @7 tiled' ] || \
+    fail 'layout.sh did not apply the selected layout to the resolved window'
+  for name in even-horizontal even-vertical main-horizontal main-vertical \
+    tiled main-horizontal-mirrored main-vertical-mirrored; do
+    grep -q "$name" "$tmp/fzf.stdin" || fail "layout picker list lost $name"
+  done
+
+  rm -f "$tmp/tmux.args"
+  FZF_FAIL=1 PATH="$tmp/bin:$PATH" bash "$ROOT/home/.tmux/scripts/layout.sh"
+  [ "$(wc -l < "$tmp/tmux.args" | tr -d ' ')" = 1 ] || \
+    fail 'layout picker cancel must leave only the window probe (no select-layout)'
+
+  local tiled_preview mv_preview
+  tiled_preview="$(FZF_PREVIEW_LINES=12 FZF_PREVIEW_COLUMNS=40 \
+    PATH="$tmp/bin:$PATH" bash "$ROOT/home/.tmux/scripts/layout.sh" --preview tiled)"
+  mv_preview="$(FZF_PREVIEW_LINES=12 FZF_PREVIEW_COLUMNS=40 \
+    PATH="$tmp/bin:$PATH" bash "$ROOT/home/.tmux/scripts/layout.sh" --preview main-vertical)"
+  [ "$(printf '%s\n' "$tiled_preview" | wc -l | tr -d ' ')" = 12 ] || \
+    fail 'layout preview did not fill the preview pane height'
+  grep -q '^┌.*┐$' <<<"$tiled_preview" || \
+    fail 'layout preview top border does not span the preview pane width'
+  grep -q '┼' <<<"$tiled_preview" || \
+    fail 'tiled preview lost its crossing junction'
+  [ "$tiled_preview" != "$mv_preview" ] || \
+    fail 'layout previews are identical across layouts'
+  grep -q 4 <<<"$tiled_preview" || \
+    fail 'tiled preview diagram lost pane numbers'
+
+  # 不均分程度跟随 tmux 实况：main-pane-height=15 / 窗口高 20 → 主 pane
+  # 占 75%，20 行示意图的分隔线落在第 16 行。
+  mkdir -p "$tmp/bin2"
+  cat > "$tmp/bin2/tmux" <<'EOF'
+#!/usr/bin/env bash
+case "$*" in
+  *window_panes*) printf '3\n' ;;
+  *window_width*x*window_height*) printf '20x20\n' ;;
+  *main-pane-height*) printf '15\n' ;;
+  *main-pane-width*) printf '10\n' ;;
+  *other-pane-height*|*other-pane-width*) printf '0\n' ;;
+  *tiled-layout-max-columns*) printf '0\n' ;;
+esac
+EOF
+  chmod +x "$tmp/bin2/tmux"
+  local mh_preview
+  mh_preview="$(FZF_PREVIEW_LINES=20 FZF_PREVIEW_COLUMNS=40 \
+    PATH="$tmp/bin2:$PATH" bash "$ROOT/home/.tmux/scripts/layout.sh" --preview main-horizontal)"
+  case "$(printf '%s\n' "$mh_preview" | sed -n 16p)" in
+    '├'*) ;;
+    *) fail 'main-horizontal preview must size the main pane from main-pane-height (15/20)' ;;
+  esac
+  rm -rf "$tmp"
+}
+
 # tmux 的 #{?...} 分支以逗号分隔且不跟踪 #[...] 嵌套：分支内带逗号的
 # 样式码（#[fg=x,bg=y,bold]）会从首个逗号截断、泄漏字面文本（3.5a 实测，
 # vendored 文件头补丁说明）。生成条件分支的行不得含逗号样式码——条件外
@@ -548,5 +662,7 @@ test_palette_pins
 test_prefix_dot_renumber_binding
 test_merge_window
 test_relative_shift_bindings
+test_layout_picker_binding
+test_layout_picker_flow
 test_no_comma_style_inside_conditional
 printf 'tmux integration tests passed\n'
