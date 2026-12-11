@@ -87,6 +87,51 @@ local function callout()
   end)
 end
 
+local function checkbox_enter()
+  local line = vim.api.nvim_get_current_line()
+  local bullet, text = line:match '^(%s*%-%s+)(%S.*)$'
+  local col, state = line:match '^%s*[-+*]%s+%[()([ xX])%]%f[%s%z]'
+  if not col then col, state = line:match '^%s*%d+[.)]%s+%[()([ xX])%]%f[%s%z]' end
+  if col and vim.bo.modifiable then
+    if bullet and state ~= ' ' then
+      local body = text:sub(4):gsub('^%s+', '')
+      vim.api.nvim_set_current_line(body == '' and bullet:match('^%s*%-') or bullet .. body)
+    else
+      local row = vim.api.nvim_win_get_cursor(0)[1] - 1
+      vim.api.nvim_buf_set_text(0, row, col - 1, row, col, { state == ' ' and 'x' or ' ' })
+    end
+  elseif vim.bo.modifiable and bullet and not text:match '^%[[~!>%-]%]%f[%s%z]' then
+    local row = vim.api.nvim_win_get_cursor(0)[1] - 1
+    vim.api.nvim_buf_set_text(0, row, #bullet, row, #bullet, { '[ ] ' })
+  elseif vim.bo.modifiable and line:match '^%s*%-%s*$' then
+    vim.api.nvim_set_current_line(line:match('^%s*%-') .. ' [ ]')
+  else
+    vim.cmd.normal { vim.v.count1 .. vim.keycode '<CR>', bang = true }
+  end
+end
+
+local function list_enter()
+  local line = vim.api.nvim_get_current_line()
+  if vim.fn.pumvisible() == 0 and vim.api.nvim_win_get_cursor(0)[2] == #line then
+    local indent, marker, text = line:match '^(%s*)([-+*])%s+(.*)$'
+    if not marker then
+      local number, delimiter
+      indent, number, delimiter, text = line:match '^(%s*)(%d+)([.)])%s+(.*)$'
+      if number and #number <= 9 then marker = (tonumber(number) + 1) .. delimiter end
+    end
+    if marker then
+      local task = text:match '^%[[ xX~!>%-]%]%f[%s%z]%s*(.*)$'
+      local clear_line = '<Cmd>normal! 0"_D<CR>'
+      if (task or text) == '' then return vim.keycode(clear_line) end
+      indent = indent:gsub('\t', '<C-v><Tab>')
+      return vim.keycode('<CR>' .. clear_line .. indent .. marker .. (task and ' [ ] ' or ' '))
+    end
+  end
+  -- 普通回车仍交给全局的 autopairs 逻辑。
+  local pairs = package.loaded['nvim-autopairs']
+  return pairs and pairs.completion_confirm() or vim.keycode '<CR>'
+end
+
 vim.api.nvim_create_autocmd('FileType', {
   pattern = 'markdown',
   group = vim.api.nvim_create_augroup('markdown-callout', { clear = true }),
@@ -94,6 +139,16 @@ vim.api.nvim_create_autocmd('FileType', {
     vim.keymap.set('x', '<leader>mc', callout, {
       buffer = args.buf,
       desc = '[M]arkdown [c]allout: wrap / change type / remove',
+    })
+    -- Obsidian 笔记在 BufEnter 时会绑定自己的 Enter 智能动作。
+    if not vim.b[args.buf].obsidian_buffer then
+      vim.keymap.set('n', '<CR>', checkbox_enter, { buffer = args.buf, desc = '[M]arkdown toggle checkbox' })
+    end
+    vim.keymap.set('i', '<CR>', list_enter, {
+      buffer = args.buf,
+      expr = true,
+      replace_keycodes = false,
+      desc = '[M]arkdown continue list',
     })
   end,
 })
