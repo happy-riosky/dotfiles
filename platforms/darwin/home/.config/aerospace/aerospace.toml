@@ -200,6 +200,8 @@ if.app-id = 'com.electron.lark'
 run = 'layout floating'
 
 [workspace-to-monitor-force-assignment]
+U = ['redmi', 'main']
+V = ['redmi', 'main']
 W = ['redmi', 'main']
 X = ['redmi', 'main']
 Y = ['redmi', 'main']
