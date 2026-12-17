@@ -8,7 +8,7 @@
       "/var/folders/*/*/T/opencode/**": "allow",
       "/private/var/folders/*/*/T/opencode/**": "allow",
       "~/.cache/opencode/tmp/**": "allow",
-      "~/.agents/personal-harness/**": "allow",
+      "~/workspaces/riosky-harness/**": "allow",
       "~/.agents/skills/**": "allow",
       "~/.claude/skills/**": "allow",
       "~/.opencode/skills/**": "allow",
@@ -21,7 +21,7 @@
       "name": "pytrio",
       "package": "@opencode/ai/providers/openai-compatible",
       "settings": {
-        "baseURL": "https://newapi.pytrio.asia/v1"
+        "baseURL": "https://dis.internal.pytrio.cn/v1"
       },
       "models": {
         "deepseek-v4-pro": {
@@ -156,6 +156,10 @@
         },
         "gpt-6.2-sol": {
           "name": "gpt-6.2-sol",
+          "package": "@opencode/ai/providers/openai-compatible/responses"
+        },
+        "gpt-6.3-astra": {
+          "name": "gpt-6.3-astra",
           "package": "@opencode/ai/providers/openai-compatible/responses"
         },
         "gpt-reserve": {
