@@ -4715,6 +4715,7 @@
                                         "bundle_identifiers": [
                                             "^com\\.apple\\.Safari$",
                                             "^com\\.google\\.Chrome$",
+                                            "^org\\.chromium\\.Chromium$",
                                             "^com\\.microsoft\\.edgemac$",
                                             "^com\\.quark\\.desktop$",
                                             "^company\\.thebrowser\\.dia$",
