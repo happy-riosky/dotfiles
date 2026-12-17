@@ -109,6 +109,72 @@ test_prefix_dot_renumber_binding() {
     fail 'prefix+. occupied branch must park at :999 then insert with -b'
 }
 
+# prefix+< 搬窗菜单契约：子菜单由 move-window.sh 生成，目标一律 `<sid>:`（下一个
+# 空号，避免 index in use）。stay 必须门控 session_windows>1——搬走唯一窗口会
+# 销毁源 session、杀掉附着客户端；follow 先 switch-client 再 move-window，顺序
+# 反了客户端随源 session 销毁退出，故单窗口可整窗逃生。
+# 菜单项命令以单个 argv 传给 display-menu，分号不转义才是分隔符（写 \; 会变成
+# 字面分号、整条命令静默失效，实测），故断言命令里没有 \;。
+test_move_window_menu() (
+  local conf="$ROOT/home/.tmux.conf" script="$ROOT/home/.tmux/scripts/move-window.sh"
+  grep -qF "#{?#{>:#{session_windows},1},,-}Move to Session' M {" "$conf" || \
+    fail 'Move to Session menu item must be guarded by session_windows>1'
+  grep -qF "'Move + Follow' F {" "$conf" || \
+    fail 'Move + Follow menu item missing'
+  grep -qF 'move-window.sh ##{q:socket_path} ##{q:client_name} ##{q:window_id} ##{q:session_id} stay' "$conf" || \
+    fail 'Move to Session must call move-window.sh in stay mode with the client'
+  grep -qF 'move-window.sh ##{q:socket_path} ##{q:client_name} ##{q:window_id} ##{q:session_id} follow' "$conf" || \
+    fail 'Move + Follow must call move-window.sh in follow mode with the client'
+  bash "$script" >/dev/null 2>&1 && \
+    fail 'move-window.sh must reject missing arguments'
+  command -v tmux >/dev/null || { echo 'SKIP: move window menu test requires tmux'; return; }
+
+  local socket="dotfiles-move-test-$$" solo_socket="dotfiles-move-solo-$$"
+  local src dst third win odd only_sid only_win out cmds
+  test_tmux() { tmux -L "$socket" -f /dev/null "$@"; }
+  test_solo() { tmux -L "$solo_socket" -f /dev/null "$@"; }
+  trap 'test_tmux kill-server >/dev/null 2>&1 || true; test_solo kill-server >/dev/null 2>&1 || true' EXIT
+  src=$(test_tmux new-session -dP -F '#{session_id}' -s src -x 100 -y 30 'sleep 60')
+  dst=$(test_tmux new-session -dP -F '#{session_id}' -s dst -x 100 -y 30 'sleep 60')
+  # `|` 合法的 session 名：标签/命令字段必须用 tab 分隔才不被名字污染。
+  odd=$(test_tmux new-session -dP -F '#{session_id}' -s 'we|ird' -x 100 -y 30 'sleep 60')
+  win=$(test_tmux new-window -dP -F '#{window_id}' -t src:1 'sleep 60')
+  run_menu() { bash "$script" "$(test_tmux display -p '#{socket_path}')" tty "$win" "$src" "$@"; }
+
+  out=$(run_menu stay --print)
+  [ "$(printf '%s\n' "$out" | cut -f1 | tr '\n' ' ')" = '1 2 ' ] || \
+    fail 'move menu must number the other sessions 1..n'
+  [ "$(printf '%s\n' "$out" | cut -f2 | sort | tr '\n' ' ')" = 'dst we|ird ' ] || \
+    fail 'move menu labels must keep session names intact (tab-separated fields)'
+  cmds=$(printf '%s\n' "$out" | cut -f3)
+  grep -qxF "move-window -s '$win' -t '$dst:'" <<< "$cmds" || \
+    fail 'move menu must target the session next free index (trailing colon)'
+  grep -qxF "move-window -s '$win' -t '$odd:'" <<< "$cmds" || \
+    fail 'move menu must list every other session'
+  grep -qF "$src" <<< "$out" && \
+    fail 'move menu must not offer the source session'
+
+  out=$(run_menu follow --print)
+  cmds=$(printf '%s\n' "$out" | cut -f3)
+  grep -qxF "switch-client -c 'tty' -t '$dst' ; move-window -s '$win' -t '$dst:'" <<< "$cmds" || \
+    fail 'follow mode must switch the client before moving (unescaped ; separator)'
+  case "$out" in *'\;'*) fail 'menu command must not escape the ; separator' ;; esac
+
+  test_tmux move-window -s "$win" -t "$dst:"
+  test_tmux list-windows -t "$dst" -F '#{window_index} #{window_id}' | grep -qx "1 $win" || \
+    fail 'move-window must land the window on the destination next free index'
+  test_tmux list-windows -t "$src" -F '#{window_id}' | grep -qx "$win" && \
+    fail 'move-window must remove the window from the source session'
+
+  only_sid=$(test_solo new-session -dP -F '#{session_id}' -s only -x 100 -y 30 'sleep 60')
+  only_win=$(test_solo display -p -t "$only_sid:" '#{window_id}')
+  if ! out=$(bash "$script" "$(test_solo display -p '#{socket_path}')" tty \
+    "$only_win" "$only_sid" stay --print); then
+    fail 'move-window.sh must exit 0 when there is no other session'
+  fi
+  [ -z "$out" ] || fail 'move menu must stay empty without another session'
+)
+
 test_merge_window() (
   local script="$ROOT/home/.tmux/scripts/merge-window.sh"
   grep -qF "Merge Left' L {" "$ROOT/home/.tmux.conf" && \
@@ -660,6 +726,7 @@ test_palette_empty_state
 test_palette_directory_flow
 test_palette_pins
 test_prefix_dot_renumber_binding
+test_move_window_menu
 test_merge_window
 test_relative_shift_bindings
 test_layout_picker_binding
