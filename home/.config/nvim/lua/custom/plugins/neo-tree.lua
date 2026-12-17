@@ -33,6 +33,36 @@ vim.api.nvim_create_autocmd('SessionLoadPost', {
   callback = clean_restored_tree_buffers,
 })
 
+-- 在当前窗口树节点的目录下搜索：目录节点用其路径，文件节点用父目录。
+-- 搜索前切回非 neo-tree 的编辑器窗口，避免选中结果替换树窗口。
+local search_in_node = function(picker)
+  return function(state)
+    local node = state.tree:get_node()
+    local dir
+    if node then
+      dir = node.type == 'directory' and node.path or vim.fs.dirname(node.path)
+    end
+
+    local is_editor = function(win)
+      local buf = vim.api.nvim_win_get_buf(win)
+      return vim.bo[buf].filetype ~= 'neo-tree' and vim.bo[buf].buftype == ''
+    end
+    local prev = vim.fn.winnr '#'
+    if prev ~= 0 and is_editor(vim.fn.win_getid(prev)) then
+      vim.cmd 'wincmd p'
+    else
+      for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+        if is_editor(win) then
+          vim.api.nvim_set_current_win(win)
+          break
+        end
+      end
+    end
+
+    require('telescope.builtin')[picker] { cwd = dir }
+  end
+end
+
 require('neo-tree').setup {
   filesystem = {
     filtered_items = {
@@ -46,6 +76,8 @@ require('neo-tree').setup {
         ['<space>'] = 'none',
         -- Z 递归展开光标节点（z 收起全部）
         ['Z'] = 'expand_all_subnodes',
+        ['<leader>sf'] = search_in_node 'find_files',
+        ['<leader>sg'] = search_in_node 'live_grep',
       },
     },
   },
