@@ -1,0 +1,185 @@
+#!/usr/bin/env bash
+# fingers-action - tmux-fingers action 分发（prefix+f 的 hint）。
+#
+# 调用：
+#   fingers-action <pane_id> [client_name]
+#       # 普通 hint（stdin 为选中的匹配文本）：仅 ses_* 用 ocv 直开，
+#       # 其他文本静默（插件执行 action 前已复制到 buffer/剪贴板）
+#   fingers-action --ctrl <pane_id> [client_name]
+#       # ctrl+hint：已存在的文件/目录弹出 display-menu 选择打开方式；
+#       # 其他文本（含 ses_*，不触发 ocv）沿用插件默认 :open: 系统打开
+#   fingers-action --act <nvim|browser|open> <base64-target> [pane_id]
+#       # 菜单项回调
+set -euo pipefail
+
+usage() {
+  printf 'usage: %s <pane_id> [client_name] | %s --ctrl <pane_id> [client_name] | %s --act <nvim|browser|open> <base64-target> [pane_id]\n' \
+    "${0##*/}" "${0##*/}" "${0##*/}" >&2
+  exit 2
+}
+
+quote_sh() {
+  local s=$1
+  s=${s//\'/\'\\\'\'}
+  printf "'%s'" "$s"
+}
+
+encode_target() {
+  jq -rn --arg v "$1" '$v | @base64'
+}
+
+decode_target() {
+  jq -rn --arg v "$1" '$v | @base64d'
+}
+
+new_window() {
+  local pane=$1 cwd=$2 command=$3 session
+  if [ -n "$pane" ]; then
+    session=$(tmux display-message -p -t "$pane" '#{session_id}')
+    tmux new-window -c "$cwd" -t "$session" "$command"
+  else
+    tmux new-window -c "$cwd" "$command"
+  fi
+}
+
+open_session() {
+  local id=$1 pane=$2 app command
+  app=$(zsh -c 'if command -v ocv-client >/dev/null 2>&1 && command -v ocv >/dev/null 2>&1; then command -v ocv-client; elif command -v opencode >/dev/null 2>&1; then command -v opencode; fi' \
+    </dev/null 2>/dev/null) || app=""
+  [ -n "$app" ] || return 0
+  command="exec zsh -c $(quote_sh 'exec "$1" --session "$2"') sh $(quote_sh "$app") $(quote_sh "$id")"
+  new_window "$pane" "$PWD" "$command"
+}
+
+open_nvim() {
+  local target=$1 pane=$2 dir base command
+  if [ -d "$target" ]; then
+    dir=$target
+    command='exec nvim -- .'
+  else
+    dir=$(dirname -- "$target")
+    base=$(basename -- "$target")
+    command="exec nvim -- $(quote_sh "$base")"
+  fi
+  new_window "$pane" "$dir" "$command"
+}
+
+open_browser() {
+  local target=$1 helper="$HOME/.config/yazi/scripts/open-browser.sh"
+  if [ "$(uname -s)" = Darwin ] && [ -x "$helper" ]; then
+    exec "$helper" "$target"
+  fi
+  if command -v xdg-open >/dev/null 2>&1; then
+    exec xdg-open "$target"
+  fi
+  if command -v termux-open >/dev/null 2>&1; then
+    exec termux-open "$target"
+  fi
+  if command -v open >/dev/null 2>&1; then
+    exec open "$target"
+  fi
+}
+
+open_default() {
+  local target=$1
+  if command -v cygstart >/dev/null 2>&1; then
+    exec cygstart "$target"
+  fi
+  if command -v xdg-open >/dev/null 2>&1; then
+    exec xdg-open "$target"
+  fi
+  if command -v open >/dev/null 2>&1; then
+    exec open "$target"
+  fi
+  if command -v termux-open >/dev/null 2>&1; then
+    exec termux-open "$target"
+  fi
+}
+
+menu_command() {
+  local action=$1 encoded=$2 pane=$3
+  if [ -n "$pane" ]; then
+    printf "run-shell -b '\"\$HOME/.local/bin/fingers-action\" --act %s %s %s'" \
+      "$action" "$encoded" "$pane"
+  else
+    printf "run-shell -b '\"\$HOME/.local/bin/fingers-action\" --act %s %s'" \
+      "$action" "$encoded"
+  fi
+}
+
+show_menu() {
+  local target=$1 pane=$2 client=$3 encoded title args
+  encoded=$(encode_target "$target") || exit 1
+  title="Open $target"
+  title=${title//#/##}
+  args=(-T "$title" -x W -y W)
+  [ -n "$client" ] && args+=(-c "$client")
+  [ -n "$pane" ] && args+=(-t "$pane")
+  if [ -d "$target" ]; then
+    args+=(
+      'Neovim' n "$(menu_command nvim "$encoded" "$pane")"
+      'Open' o "$(menu_command open "$encoded" "$pane")"
+    )
+  else
+    args+=(
+      'Neovim' n "$(menu_command nvim "$encoded" "$pane")"
+      'Browser' b "$(menu_command browser "$encoded" "$pane")"
+      'Open' o "$(menu_command open "$encoded" "$pane")"
+    )
+  fi
+  tmux display-menu "${args[@]}"
+}
+
+run_act() {
+  local action=$1 encoded=$2 pane=$3 target
+  target=$(decode_target "$encoded") || exit 1
+  case "$action" in
+    nvim) open_nvim "$target" "$pane" ;;
+    browser) open_browser "$target" ;;
+    open) open_default "$target" ;;
+    *) usage ;;
+  esac
+}
+
+ctrl_action() {
+  local pane=$1 client=$2 match target
+  match=$(cat)
+  [ -n "$match" ] || exit 0
+
+  case "$match" in
+    '~') target=$HOME ;;
+    '~/'*) target="$HOME/${match#\~/}" ;;
+    /*) target=$match ;;
+    *) target="$PWD/$match" ;;
+  esac
+  if [ -f "$target" ] || [ -d "$target" ]; then
+    show_menu "$target" "$pane" "$client"
+    return 0
+  fi
+  open_default "$match"
+}
+
+main_action() {
+  local pane=$1 match
+  match=$(cat)
+  [ -n "$match" ] || exit 0
+
+  if [[ "$match" =~ ^ses_[A-Za-z0-9]{8,}$ ]]; then
+    open_session "$match" "$pane"
+  fi
+}
+
+case "${1:-}" in
+  --act)
+    [ "$#" -ge 3 ] && [ "$#" -le 4 ] || usage
+    run_act "$2" "$3" "${4:-}"
+    ;;
+  --ctrl)
+    [ "$#" -ge 2 ] && [ "$#" -le 3 ] || usage
+    ctrl_action "$2" "${3:-}"
+    ;;
+  *)
+    [ "$#" -ge 1 ] && [ "$#" -le 2 ] || usage
+    main_action "$1" "${2:-}"
+    ;;
+esac

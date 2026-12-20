@@ -712,7 +712,186 @@ test_no_comma_style_inside_conditional() {
   fi
 }
 
+# prefix+f action 分发契约：普通 hint 经 fingers-action 仅处理 ses_*（直接
+# 打开 OCV 会话），其他文本静默（插件已预复制）；ctrl+hint 经同一脚本
+# --ctrl 对已存在文件/目录弹打开方式菜单，其他文本沿用插件默认 :open:；
+# root 绑定手动传 pane/client，prefix+u / prefix+F 不受影响。
+test_fingers_action_binding() {
+  local conf="$ROOT/home/.tmux.conf" script="$ROOT/home/.local/bin/fingers-action"
+  [ -x "$script" ] || fail 'fingers-action must be an executable managed script'
+  grep -qF "set -g @fingers-main-action 'fingers-action'" "$conf" || \
+    fail '@fingers-main-action must dispatch to fingers-action'
+  grep -qF 'set -g @fingers-enable-bindings 0' "$conf" || \
+    fail '@fingers-enable-bindings must be disabled for manual pane/client bindings'
+  grep -qF "bind f run -b \"#{@fingers-cli} start #{pane_id} --main-action 'fingers-action #{pane_id} #{client_name}' --ctrl-action 'fingers-action --ctrl #{pane_id} #{client_name}'\"" "$conf" || \
+    fail 'prefix+f must pass pane_id and client_name to fingers-action for main and ctrl actions'
+  grep -qF 'bind J run -b "#{@fingers-cli} start --mode jump #{pane_id}"' "$conf" || \
+    fail 'prefix+J jump binding must be preserved with manual root bindings'
+  grep -qF -- '--patterns url --main-action :open:' "$conf" || \
+    fail 'prefix+u URL opener binding must stay unchanged'
+  grep -qF -- '--patterns filename --main-action :copy:' "$conf" || \
+    fail 'prefix+F filename copy binding must stay unchanged'
+  ! grep -q '^set -g @fingers-ctrl-action' "$conf" || \
+    fail 'global @fingers-ctrl-action must stay unset (plugin default :open:); ctrl override belongs in the f binding'
+}
+
+test_fingers_action_dispatch() {
+  local tmp script file dir enc denc commands cmd
+  tmp="$(mktemp -d)"
+  script="$ROOT/home/.local/bin/fingers-action"
+  mkdir -p "$tmp/bin" "$tmp/home/.config/yazi/scripts" "$tmp/work/dir with space"
+  cat > "$tmp/bin/tmux" <<EOF
+#!/usr/bin/env bash
+{
+  printf 'CALL'
+  for arg in "\$@"; do printf '\\t%s' "\$arg"; done
+  printf '\\n'
+} >> "$tmp/tmux.log"
+if [ "\${1:-}" = display-message ]; then
+  printf '\$0\\n'
+fi
+EOF
+  printf '#!/usr/bin/env bash\nexit 0\n' > "$tmp/bin/ocv-client"
+  cp "$tmp/bin/ocv-client" "$tmp/bin/ocv"
+  cat > "$tmp/bin/nvim" <<EOF
+#!/usr/bin/env bash
+pwd > "$tmp/nvim.cwd"
+printf '%s\\n' "\$@" > "$tmp/nvim.args"
+EOF
+  cat > "$tmp/bin/uname" <<'EOF'
+#!/usr/bin/env bash
+printf 'Darwin\n'
+EOF
+  cat > "$tmp/bin/open" <<EOF
+#!/usr/bin/env bash
+printf 'OPEN:%s\\n' "\$*" >> "$tmp/opener.log"
+EOF
+  cp "$tmp/bin/open" "$tmp/bin/xdg-open"
+  cp "$tmp/bin/open" "$tmp/bin/cygstart"
+  cp "$tmp/bin/open" "$tmp/bin/termux-open"
+  cat > "$tmp/home/.config/yazi/scripts/open-browser.sh" <<EOF
+#!/usr/bin/env bash
+printf 'BROWSER:%s\\n' "\$*" >> "$tmp/opener.log"
+EOF
+  chmod +x "$tmp/bin/"* "$tmp/home/.config/yazi/scripts/open-browser.sh"
+
+  run_fingers_action() {
+    (cd "$tmp/work" && PATH="$tmp/bin:$PATH" HOME="$tmp/home" bash "$script" "$@")
+  }
+
+  # ses_*：普通 hint 直接开新窗口，不弹菜单
+  : > "$tmp/tmux.log"
+  printf 'ses_12345678' | run_fingers_action '%3' '/dev/ttys000'
+  grep -q '^CALL.*new-window' "$tmp/tmux.log" || \
+    fail 'fingers-action did not open a tmux window for ses_*'
+  grep -qF -- '--session' "$tmp/tmux.log" || \
+    fail 'ses_* launch lost --session'
+  grep -qF 'ses_12345678' "$tmp/tmux.log" || \
+    fail 'ses_* launch lost the session id'
+  grep -qF 'ocv-client' "$tmp/tmux.log" || \
+    fail 'ses_* launch did not prefer ocv-client'
+  ! grep -q 'display-menu' "$tmp/tmux.log" || \
+    fail 'ses_* must not open the file menu'
+
+  # 普通 hint 下普通文本/其他 ID/不存在的路径：静默，无外部动作
+  : > "$tmp/tmux.log"
+  printf 'plain text' | run_fingers_action '%3' '/dev/ttys000'
+  printf 'msg_12345678' | run_fingers_action '%3' '/dev/ttys000'
+  printf '/no/such/path' | run_fingers_action '%3' '/dev/ttys000'
+  [ ! -s "$tmp/tmux.log" ] || \
+    fail 'non-ses_* matches must not launch any action on plain hint'
+
+  # 文件：普通 hint 只复制不处理；ctrl+hint 才弹菜单
+  file="$tmp/work/dir with space/a'b;c#.txt"
+  : > "$file"
+  enc=$(jq -rn --arg v "$file" '$v | @base64')
+  : > "$tmp/tmux.log"
+  printf '%s' "$file" | run_fingers_action '%3' '/dev/ttys000'
+  [ ! -s "$tmp/tmux.log" ] || \
+    fail 'plain hint on an existing file must not open any menu/action'
+  : > "$tmp/tmux.log"
+  printf '%s' "$file" | run_fingers_action --ctrl '%3' '/dev/ttys000'
+  grep -q '^CALL.*display-menu' "$tmp/tmux.log" || \
+    fail 'ctrl+hint on existing file did not open display-menu'
+  grep -qF $'\tNeovim\tn\t' "$tmp/tmux.log" || fail 'file menu missing Neovim item'
+  grep -qF $'\tBrowser\tb\t' "$tmp/tmux.log" || fail 'file menu missing Browser item'
+  grep -qF $'\tOpen\to\t' "$tmp/tmux.log" || fail 'file menu missing Open item'
+  grep -qF -- "--act nvim $enc" "$tmp/tmux.log" || \
+    fail 'Neovim menu callback must carry base64-encoded target'
+  commands=$(grep -o "run-shell -b '[^']*'" "$tmp/tmux.log" || true)
+  case "$commands" in
+    *"$file"*) fail 'menu callback must not embed raw target path' ;;
+  esac
+
+  # Neovim 回调：cwd 切到文件父目录，特殊字符文件名作为单个参数传递
+  : > "$tmp/tmux.log"
+  run_fingers_action --act nvim "$enc" '%3'
+  grep -q '^CALL.*new-window' "$tmp/tmux.log" || \
+    fail 'Neovim menu callback did not launch a new tmux window'
+  cmd=$(grep '^CALL.*new-window' "$tmp/tmux.log" | awk -F '\t' '{print $NF}')
+  (cd "$tmp/work/dir with space" && PATH="$tmp/bin:$PATH" sh -c "$cmd") || \
+    fail 'Neovim callback command failed to execute'
+  [ "$(cat "$tmp/nvim.cwd")" = "$tmp/work/dir with space" ] || \
+    fail 'Neovim callback launched outside the file directory'
+  printf '%s\n' '--' "a'b;c#.txt" > "$tmp/expected-nvim.args"
+  cmp -s "$tmp/nvim.args" "$tmp/expected-nvim.args" || \
+    fail 'Neovim callback did not pass the filename as one safe argv'
+
+  # 目录：普通 hint 静默；ctrl+hint 菜单只有 Neovim/Open；Neovim 使用
+  # nvim .，cwd 为目标目录
+  dir="$tmp/work/dir with space"
+  denc=$(jq -rn --arg v "$dir" '$v | @base64')
+  : > "$tmp/tmux.log"
+  printf '%s' "$dir" | run_fingers_action '%3' '/dev/ttys000'
+  [ ! -s "$tmp/tmux.log" ] || \
+    fail 'plain hint on an existing directory must not open any menu/action'
+  : > "$tmp/tmux.log"
+  printf '%s' "$dir" | run_fingers_action --ctrl '%3' '/dev/ttys000'
+  grep -q '^CALL.*display-menu' "$tmp/tmux.log" || \
+    fail 'ctrl+hint on existing directory did not open display-menu'
+  grep -qF $'\tNeovim\tn\t' "$tmp/tmux.log" || fail 'directory menu missing Neovim item'
+  grep -qF $'\tOpen\to\t' "$tmp/tmux.log" || fail 'directory menu missing Open item'
+  ! grep -qF 'Browser' "$tmp/tmux.log" || fail 'directory menu must not offer Browser'
+  : > "$tmp/tmux.log"
+  run_fingers_action --act nvim "$denc" '%3'
+  cmd=$(grep '^CALL.*new-window' "$tmp/tmux.log" | awk -F '\t' '{print $NF}')
+  grep -qF 'exec nvim -- .' <<< "$cmd" || fail 'directory Neovim callback must open nvim .'
+  grep -qF -- "-c	$dir" "$tmp/tmux.log" || \
+    fail 'directory Neovim callback must start in the selected directory'
+
+  # ~/ 路径在 ctrl+hint 下也解析到 $HOME 并弹菜单
+  : > "$tmp/home/home file.txt"
+  : > "$tmp/tmux.log"
+  printf '%s' '~/home file.txt' | run_fingers_action --ctrl '%3' '/dev/ttys000'
+  grep -q '^CALL.*display-menu' "$tmp/tmux.log" || \
+    fail 'ctrl+hint did not resolve ~/ path against HOME'
+
+  # ctrl+hint 其他文本（含 ses_*，不触发 ocv）：回退默认 :open: 系统打开
+  : > "$tmp/tmux.log"
+  : > "$tmp/opener.log"
+  printf 'plain text' | run_fingers_action --ctrl '%3' '/dev/ttys000'
+  printf 'ses_12345678' | run_fingers_action --ctrl '%3' '/dev/ttys000'
+  grep -qF 'OPEN:plain text' "$tmp/opener.log" || \
+    fail 'ctrl+hint fallback did not use default system opener'
+  grep -qF 'OPEN:ses_12345678' "$tmp/opener.log" || \
+    fail 'ctrl+hint on ses_* must fall back to default opener, not ocv'
+  ! grep -q '^CALL.*new-window' "$tmp/tmux.log" || \
+    fail 'ctrl+hint must not launch ocv (new-window) for ses_*'
+  ! grep -q '^CALL.*display-menu' "$tmp/tmux.log" || \
+    fail 'ctrl+hint fallback text must not open display-menu'
+
+  # Browser/Open 回调：分别走 yazi 默认浏览器 helper 与系统 opener
+  : > "$tmp/opener.log"
+  run_fingers_action --act open "$enc" '%3'
+  run_fingers_action --act browser "$enc" '%3'
+  grep -qF "OPEN:$file" "$tmp/opener.log" || fail 'Open callback did not pass target to system opener'
+  grep -qF "BROWSER:$file" "$tmp/opener.log" || fail 'Browser callback did not use default browser helper'
+  rm -rf "$tmp"
+}
+
 test_no_percent_before_hash_expansion
+test_fingers_action_binding
+test_fingers_action_dispatch
 test_server_path_fix_precedes_tpm
 test_update_environment_keeps_term_vars
 test_prefix_o_fallback_chain
