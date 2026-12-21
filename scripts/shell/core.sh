@@ -27,6 +27,7 @@ dotfiles_append_path() {
 }
 
 dotfiles_prepend_path "$HOME/.local/bin"
+dotfiles_prepend_path "$HOME/.cargo/bin"
 dotfiles_prepend_path "$HOME/bin"
 nvm_default_file="$HOME/.nvm/alias/default"
 if [[ -r "$nvm_default_file" ]]; then
