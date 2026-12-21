@@ -87,6 +87,40 @@ local function callout()
   end)
 end
 
+--- 将 TSV 行（首行表头）转换为 Markdown 表格行。
+M.table = function(lines)
+  if #lines == 0 then return {} end
+  local rows = {}
+  local cols = 0
+  for i, line in ipairs(lines) do
+    rows[i] = vim.split(line, '\t', { plain = true })
+    cols = math.max(cols, #rows[i])
+  end
+  for _, row in ipairs(rows) do
+    for i = #row + 1, cols do row[i] = '' end
+    for i, cell in ipairs(row) do row[i] = cell:gsub('|', '\\|') end
+  end
+  local out = { '| ' .. table.concat(rows[1], ' | ') .. ' |' }
+  local separator = {}
+  for i = 1, cols do separator[i] = '---' end
+  out[2] = '| ' .. table.concat(separator, ' | ') .. ' |'
+  for i = 2, #rows do
+    out[#out + 1] = '| ' .. table.concat(rows[i], ' | ') .. ' |'
+  end
+  return out
+end
+
+local function markdown_table()
+  local buf = vim.api.nvim_get_current_buf()
+  local s, e = vim.fn.line 'v', vim.fn.line '.'
+  if s > e then s, e = e, s end
+  local lines = vim.api.nvim_buf_get_lines(buf, s - 1, e, false)
+  local new_lines = M.table(lines)
+  vim.api.nvim_buf_set_lines(buf, s - 1, e, false, new_lines)
+  local new_end = s + #new_lines - 1
+  vim.cmd.normal { ('%dGV%dG'):format(s, new_end), bang = true }
+end
+
 local function checkbox_enter()
   local line = vim.api.nvim_get_current_line()
   local bullet, text = line:match '^(%s*%-%s+)(%S.*)$'
@@ -139,6 +173,10 @@ vim.api.nvim_create_autocmd('FileType', {
     vim.keymap.set('x', '<leader>mc', callout, {
       buffer = args.buf,
       desc = '[M]arkdown [c]allout: wrap / change type / remove',
+    })
+    vim.keymap.set('x', '<leader>mt', markdown_table, {
+      buffer = args.buf,
+      desc = '[M]arkdown [t]able: TSV → table',
     })
     -- Obsidian 笔记在 BufEnter 时会绑定自己的 Enter 智能动作。
     if not vim.b[args.buf].obsidian_buffer then
