@@ -24,6 +24,23 @@
         "baseURL": "https://dis.internal.pytrio.cn/v1"
       },
       "models": {
+        "deepseek-flash": {
+          "name": "deepseek-flash",
+          "capabilities": {
+            "reasoning": {
+              "supported": true,
+              "effort": [
+                "low",
+                "medium",
+                "high",
+                "max"
+              ]
+            }
+          },
+          "settings": {
+            "reasoningEffort": "high"
+          }
+        },
         "deepseek-v4-pro": {
           "name": "deepseek-v4-pro",
           "settings": {
@@ -47,15 +64,53 @@
               "settings": {
                 "reasoningEffort": "xhigh"
               }
+            },
+            {
+              "id": "max",
+              "settings": {
+                "reasoningEffort": "max"
+              }
             }
           ]
         },
-        "kimi-for-coding": {
-          "name": "kimi-for-coding",
+        "gemini-4-carbon": {
+          "name": "gemini-4-carbon",
           "settings": {
             "reasoningEffort": "high"
           },
           "variants": [
+            {
+              "id": "low",
+              "settings": {
+                "reasoningEffort": "low"
+              }
+            },
+            {
+              "id": "medium",
+              "settings": {
+                "reasoningEffort": "medium"
+              }
+            },
+            {
+              "id": "high",
+              "settings": {
+                "reasoningEffort": "high"
+              }
+            }
+          ]
+        },
+        "gemini-4-hydrogen": {
+          "name": "gemini-4-hydrogen",
+          "settings": {
+            "reasoningEffort": "high"
+          },
+          "variants": [
+            {
+              "id": "low",
+              "settings": {
+                "reasoningEffort": "low"
+              }
+            },
             {
               "id": "medium",
               "settings": {
@@ -75,6 +130,332 @@
               }
             }
           ]
+        },
+        "gemini-4-neon": {
+          "name": "gemini-4-neon",
+          "settings": {
+            "reasoningEffort": "high"
+          },
+          "variants": [
+            {
+              "id": "low",
+              "settings": {
+                "reasoningEffort": "low"
+              }
+            },
+            {
+              "id": "medium",
+              "settings": {
+                "reasoningEffort": "medium"
+              }
+            },
+            {
+              "id": "high",
+              "settings": {
+                "reasoningEffort": "high"
+              }
+            },
+            {
+              "id": "xhigh",
+              "settings": {
+                "reasoningEffort": "xhigh"
+              }
+            }
+          ]
+        },
+        "gpt-5.6-luna": {
+          "name": "gpt-5.6-luna",
+          "package": "@opencode/ai/providers/openai-compatible/responses",
+          "variants": [
+            {
+              "id": "low",
+              "settings": {
+                "reasoningEffort": "low"
+              }
+            },
+            {
+              "id": "medium",
+              "settings": {
+                "reasoningEffort": "medium"
+              }
+            },
+            {
+              "id": "high",
+              "settings": {
+                "reasoningEffort": "high"
+              }
+            },
+            {
+              "id": "xhigh",
+              "settings": {
+                "reasoningEffort": "xhigh"
+              }
+            },
+            {
+              "id": "max",
+              "settings": {
+                "reasoningEffort": "max"
+              }
+            }
+          ]
+        },
+        "gpt-6-luna": {
+          "name": "gpt-6-luna",
+          "package": "@opencode/ai/providers/openai-compatible/responses",
+          "variants": [
+            {
+              "id": "low",
+              "settings": {
+                "reasoningEffort": "low"
+              }
+            },
+            {
+              "id": "medium",
+              "settings": {
+                "reasoningEffort": "medium"
+              }
+            },
+            {
+              "id": "high",
+              "settings": {
+                "reasoningEffort": "high"
+              }
+            },
+            {
+              "id": "xhigh",
+              "settings": {
+                "reasoningEffort": "xhigh"
+              }
+            },
+            {
+              "id": "max",
+              "settings": {
+                "reasoningEffort": "max"
+              }
+            }
+          ]
+        },
+        "gpt-6.1-terra": {
+          "name": "gpt-6.1-terra",
+          "package": "@opencode/ai/providers/openai-compatible/responses",
+          "variants": [
+            {
+              "id": "low",
+              "settings": {
+                "reasoningEffort": "low"
+              }
+            },
+            {
+              "id": "medium",
+              "settings": {
+                "reasoningEffort": "medium"
+              }
+            },
+            {
+              "id": "high",
+              "settings": {
+                "reasoningEffort": "high"
+              }
+            },
+            {
+              "id": "xhigh",
+              "settings": {
+                "reasoningEffort": "xhigh"
+              }
+            },
+            {
+              "id": "max",
+              "settings": {
+                "reasoningEffort": "max"
+              }
+            }
+          ]
+        },
+        "gpt-6.2-sol": {
+          "name": "gpt-6.2-sol",
+          "package": "@opencode/ai/providers/openai-compatible/responses",
+          "limit": {
+            "context": 500000,
+            "input": 500000
+          },
+          "variants": [
+            {
+              "id": "low",
+              "settings": {
+                "reasoningEffort": "low"
+              }
+            },
+            {
+              "id": "medium",
+              "settings": {
+                "reasoningEffort": "medium"
+              }
+            },
+            {
+              "id": "high",
+              "settings": {
+                "reasoningEffort": "high"
+              }
+            },
+            {
+              "id": "xhigh",
+              "settings": {
+                "reasoningEffort": "xhigh"
+              }
+            },
+            {
+              "id": "max",
+              "settings": {
+                "reasoningEffort": "max"
+              }
+            }
+          ]
+        },
+        "gpt-6.2-sol-ultrafast": {
+          "name": "gpt-6.2-sol-ultrafast",
+          "package": "@opencode/ai/providers/openai-compatible/responses",
+          "variants": [
+            {
+              "id": "low",
+              "settings": {
+                "reasoningEffort": "low"
+              }
+            },
+            {
+              "id": "medium",
+              "settings": {
+                "reasoningEffort": "medium"
+              }
+            },
+            {
+              "id": "high",
+              "settings": {
+                "reasoningEffort": "high"
+              }
+            },
+            {
+              "id": "xhigh",
+              "settings": {
+                "reasoningEffort": "xhigh"
+              }
+            },
+            {
+              "id": "max",
+              "settings": {
+                "reasoningEffort": "max"
+              }
+            }
+          ]
+        },
+        "gpt-6.3-astra": {
+          "name": "gpt-6.3-astra",
+          "package": "@opencode/ai/providers/openai-compatible/responses",
+          "variants": [
+            {
+              "id": "low",
+              "settings": {
+                "reasoningEffort": "low"
+              }
+            },
+            {
+              "id": "medium",
+              "settings": {
+                "reasoningEffort": "medium"
+              }
+            },
+            {
+              "id": "high",
+              "settings": {
+                "reasoningEffort": "high"
+              }
+            },
+            {
+              "id": "xhigh",
+              "settings": {
+                "reasoningEffort": "xhigh"
+              }
+            },
+            {
+              "id": "max",
+              "settings": {
+                "reasoningEffort": "max"
+              }
+            }
+          ]
+        },
+        "gpt-image-2.6-flare": {
+          "name": "gpt-image-2.6-flare",
+          "type": "image",
+          "package": "@opencode/ai/providers/openai-compatible/images",
+          "capabilities": {
+            "tools": false,
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "image"
+            ],
+            "temperature": false
+          },
+          "limit": {
+            "context": 0,
+            "output": 0
+          }
+        },
+        "gpt-image-2.6-sunburst": {
+          "name": "gpt-image-2.6-sunburst",
+          "type": "image",
+          "package": "@opencode/ai/providers/openai-compatible/images",
+          "capabilities": {
+            "tools": false,
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "image"
+            ],
+            "temperature": false
+          },
+          "limit": {
+            "context": 0,
+            "output": 0
+          }
+        },
+        "k3": {
+          "name": "k3",
+          "capabilities": {
+            "reasoning": {
+              "supported": true,
+              "effort": [
+                "low",
+                "medium",
+                "high",
+                "max"
+              ]
+            }
+          },
+          "settings": {
+            "reasoningEffort": "high"
+          }
+        },
+        "k3-256k": {
+          "name": "k3-256k",
+          "capabilities": {
+            "reasoning": {
+              "supported": true,
+              "effort": [
+                "low",
+                "medium",
+                "high",
+                "max"
+              ]
+            }
+          },
+          "settings": {
+            "reasoningEffort": "high"
+          }
         },
         "k3.1-pro": {
           "name": "k3.1-pro",
@@ -99,72 +480,31 @@
               "settings": {
                 "reasoningEffort": "xhigh"
               }
+            },
+            {
+              "id": "max",
+              "settings": {
+                "reasoningEffort": "max"
+              }
             }
           ]
         },
-        "deepseek-flash": {
-          "name": "deepseek-flash",
-          "settings": {
-            "reasoningEffort": "high"
-          }
-        },
-        "kimi-for-coding-highspeed": {
-          "name": "kimi-for-coding-highspeed",
-          "settings": {
-            "reasoningEffort": "high"
-          }
-        },
-        "k3": {
-          "name": "k3",
-          "settings": {
-            "reasoningEffort": "high"
-          }
-        },
-        "k3-256k": {
-          "name": "k3-256k",
-          "settings": {
-            "reasoningEffort": "high"
-          }
-        },
         "k3.1-pro-highspeed": {
           "name": "k3.1-pro-highspeed",
+          "capabilities": {
+            "reasoning": {
+              "supported": true,
+              "effort": [
+                "low",
+                "medium",
+                "high",
+                "max"
+              ]
+            }
+          },
           "settings": {
             "reasoningEffort": "high"
           }
-        },
-        "qwen/qwen3.8-27b": {
-          "name": "qwen/qwen3.8-27b",
-          "settings": {
-            "reasoningEffort": "high"
-          }
-        },
-        "gpt-5.6-sol": {
-          "name": "gpt-5.6-sol",
-          "package": "@opencode/ai/providers/openai-compatible/responses"
-        },
-        "gpt-6-luna": {
-          "name": "gpt-6-luna",
-          "package": "@opencode/ai/providers/openai-compatible/responses"
-        },
-        "gpt-6.1-sol": {
-          "name": "gpt-6.1-sol",
-          "package": "@opencode/ai/providers/openai-compatible/responses"
-        },
-        "gpt-6.1-terra": {
-          "name": "gpt-6.1-terra",
-          "package": "@opencode/ai/providers/openai-compatible/responses"
-        },
-        "gpt-6.2-sol": {
-          "name": "gpt-6.2-sol",
-          "package": "@opencode/ai/providers/openai-compatible/responses"
-        },
-        "gpt-6.3-astra": {
-          "name": "gpt-6.3-astra",
-          "package": "@opencode/ai/providers/openai-compatible/responses"
-        },
-        "gpt-reserve": {
-          "name": "gpt-reserve",
-          "package": "@opencode/ai/providers/openai-compatible/responses"
         }
       }
     }
