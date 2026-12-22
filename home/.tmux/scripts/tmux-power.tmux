@@ -5,22 +5,7 @@
 # License: MIT（全文见 docs/third-party/tmux-power-MIT.md）
 # 规则：偏好一律走 .tmux.conf 的 @tmux_power_* 选项，正文只允许 [PATCH]
 # 标记段——保证 diff 上游时除本头与 [PATCH] 外零差异。
-# 与上游差异见正文 [PATCH] 标记：
-#   style_codes 辅助 + build_left_status：首个非空左段（会话块）在
-#   client_prefix 时反色为前景块（bg=$G4 fg=$G0），段后箭头 fg 同拍翻
-#   $G4——否则箭头仍画 prev_bg 色，prefix 时在变色块旁留下错色楔子。
-#   prev_first 逻辑覆盖单段收尾箭头与首段为空（首可见块顺延）场景。
-#   约束：#{?...} 分支以逗号分隔且不跟踪 #[...] 嵌套，分支内样式码必须
-#   经 style_codes 拆成无逗号独立码（#[fg=x,bg=y] 会从首个逗号截断、
-#   泄漏字面文本，3.5a 实测）。
-#   configure_ui_styles：窗口 tab 并入右侧海拔语言——inactive 用 w/x 段
-#   的 G1、active 用 y 段的 G2（字色同这些段的 theme 色；上游原为
-#   G2 / TC 黄锚点）。#F 全量窗口标志缩为 bell(!)/zoomed(Z) 条件标志，
-#   去掉当前窗口 *（active 已由背景海拔区分）。
-#   configure_ui_styles：message-style 反转 accent 条 g0 字并补 fill=
-#   （3.8 prompt/message 需显式 fill= 才清底，否则 : 叠画状态栏）+
-#   接管 prompt-cursor-*（block/$G0）；fill= 3.4 引入，3.3a 门控跳过。
-#   设计讨论见 docs/theming.md。
+# 设计讨论见 docs/theming.md。
 # 不入 plugin-lists/TPM：由 .tmux.conf 在 TPM 之前 run 加载，tinty hook
 # （hooks/tmux.sh）热加载时直接重跑本文件（TPM 同款可执行调用）。
 # 上游更新：git fetch 后 diff tmux-power.tmux——除本头与 [PATCH] 段外应零
@@ -115,10 +100,7 @@ configure_status_bar() {
     tmux_set status-right-length 150
 }
 
-# [PATCH] 逗号样式列表拆为独立 #[...] 码。tmux 的 #{?...} 分支以逗号分
-# 隔且不跟踪 #[...] 嵌套：分支内含逗号的样式码（#[fg=x,bg=y,bold]）会
-# 在解析时从第一个逗号处截断、泄漏字面文本（3.5a 实测）。条件分支外
-# 不受影响。
+# [PATCH]
 style_codes() {
     local -a codes
     local code
@@ -144,9 +126,7 @@ build_left_status() {
         style="${left_styles_arr[$i]:+,${left_styles_arr[$i]}}"
 
         if "$first"; then
-            # [PATCH] prefix 按下：最左块反色为前景块（bg=$G4 fg=$G0），
-            # 块后箭头 fg 同拍翻 $G4（prev_first）；分支内样式一律经
-            # style_codes 拆成无逗号独立码（见文件头补丁说明）
+            # [PATCH]
             sc="$(style_codes "$style")"
             LS="#{?client_prefix,#[fg=$G0]#[bg=$G4]$sc,#[fg=$fg]#[bg=$bg]$sc} $content "
             first=false
@@ -208,10 +188,7 @@ build_right_status() {
 # Window, pane, and message styles
 
 configure_ui_styles() {
-    # [PATCH] 窗口 tab 并入右侧海拔语言：inactive 用 w/x 段的 G1、active
-    # 用 y 段的 G2（字色同这些段的 theme 色；上游原为 G2/TC 黄锚点）；
-    # #F 全量标志缩为 bell(!)/zoomed(Z) 两个条件标志（去当前窗口 *），
-    # 见文件头补丁说明
+    # [PATCH]
     tmux_set window-status-format         "#[fg=$G0,bg=$G1]$right_arrow_icon#[fg=$TC,bg=$G1] #I:#W#{?window_bell_flag,!,}#{?window_zoomed_flag,Z,} #[fg=$G1,bg=$G0]$right_arrow_icon"
     tmux_set window-status-current-format "#[fg=$G0,bg=$G2]$right_arrow_icon#[fg=$TC,bg=$G2,$window_current_style] #I:#W#{?window_bell_flag,!,}#{?window_zoomed_flag,Z,} #[fg=$G2,bg=$G0,none]$right_arrow_icon"
 
@@ -221,25 +198,7 @@ configure_ui_styles() {
     tmux_set window-status-bell-style     "fg=$TC,bg=$G0,$window_bell_style"
     tmux_set window-status-separator ""
 
-    # [PATCH] tmux 3.8 主题默认值泄漏修复（3.5a 时代两处均为中性默认）：
-    # ① window-status-current-style 3.8 默认 underscore——current-format
-    #   内联样式只覆盖 fg/bg，基样式的下划线属性叠透到活动 tab 文字，置
-    #   none 还原（字重仍由内联 $window_current_style 控制）；
-    # ② popup-style/popup-border-style 3.8 默认 bg=themedarkgrey 等内置
-    #   theme 色名，脱离 tinty——显式接管为 base00 底/base05 字/base03
-    #   边（与 pane 边框同源），随 @tmux_power_* 色槽热切换；
-    # ③ 内置 mode/menu 类窗口同款泄漏：choose-tree（prefix s/w）的
-    #   tree-mode-border-style、右键菜单的 menu-style/menu-border-style/
-    #   menu-selected-style、prefix+q 的 display-panes-border-style 默认
-    #   均为 themedarkgrey 内置色——统一接管为 popup 同款（边框 fg=$G3
-    #   bg=$G0、菜单底 $G0/$G4、选中行同 mode-style 的 accent 反白）。
-    #   copy-mode 搜索高亮/scrollbar/preview 等语义色保持 theme 默认。
-    # ④ fill-character（3.4+）：is_inside（pane 未覆盖的窗口区，即单
-    #   pane 浮起后的底）默认 bg=themedarkgrey 内置色，同款泄漏——接
-    #   管 $G3（较 $G0 底深三档，浮窗分层更明显）；is_outside（窗口
-    #   外）$G3 ~ 纹理一并 tinty 化。
-    # set-option -gq 容忍老平台未知选项（popup <3.3、fill-character
-    # <3.4 均静默跳过）。
+    # [PATCH]
     tmux_set window-status-current-style "fg=$TC,bg=$G2,none"
     tmux_set popup-style        "fg=$G4,bg=$G0"
     tmux_set popup-border-style "fg=$G3,bg=$G0"
@@ -250,8 +209,9 @@ configure_ui_styles() {
     tmux_set display-panes-border-style  "fg=$G3,bg=$G0"
     tmux_set fill-character "#{?is_inside,#[bg=$G3] ,#[fg=$G3]#[acs]~}"
 
-    tmux_set pane-border-style "fg=$G3,bg=default"
-    tmux_set pane-active-border-style "fg=$TC,bg=default"
+    # [PATCH]
+    tmux_set pane-border-style "fg=$G2,bg=default"
+    tmux_set pane-active-border-style "fg=$TC,bg=default,bold"
 
     tmux_set display-panes-colour "$G3"
     tmux_set display-panes-active-colour "$TC"
@@ -262,13 +222,7 @@ configure_ui_styles() {
     tmux_set message-style "fg=$TC,bg=$G0"
     tmux_set message-command-style "fg=$TC,bg=$G0"
 
-    # [PATCH] ④ 3.8 prompt/message 需 style 显式带 fill= 才清底（prompt.c
-    # sy.fill!=8 → clearcharacter），≤3.5a 无条件整行填充——升级后 : 提
-    # 示叠画状态栏、纯色条消失。补 fill=$TC 并反转配色：accent 条
-    # （$TC = tinty accent 槽）g0 字（$G0），随 tinty 热切，同高亮块语
-    # 言。fill= 3.4 引入；3.3a 不识别整条值会被 -gq 静默丢弃→落回出厂
-    # bg=green，故门控（awk 数值比较，3.10 不误判为 3.1）。prompt-
-    # cursor-*（3.8 新选项，老平台 -q 容忍）block + $G0 在 accent 条可见。
+    # [PATCH]
     if awk -v v="$(tmux -V 2>/dev/null | awk '{print $2}')" \
         'BEGIN{split(v,a,".");exit !((a[1]+0>3)||(a[1]+0==3&&a[2]+0>=4))}'
     then
