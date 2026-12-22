@@ -298,6 +298,8 @@ test_floating_pane_bindings() {
   done
   grep -qE "bind( -N '[^']*')? C-l new-pane .*LG_CONFIG_FILE" "$conf" || \
     fail 'prefix+C-l floating pane must assemble LG_CONFIG_FILE'
+  grep -qF 'cfg=\$HOME/.config/lazygit/config.yml; t=\$HOME/.config/lazygit/tinty.yml; [ -f \$t ] && cfg=\$cfg,\$t; exec env LG_CONFIG_FILE=\$cfg lazygit' "$conf" || \
+    fail 'prefix+C-l floating pane must escape shell vars from tmux load-time expansion'
   grep -qE "bind( -N '[^']*')? C-v new-pane -x 90% -y 90% -X 5% -Y 5% -c '#{pane_current_path}'" "$conf" || \
     fail 'prefix+C-v floating pane must preserve geometry and pane cwd'
   grep -qE "bind( -N '[^']*')? C-v new-pane .*command -v nvim .*exec nvim -c .*nnoremap q :qa<CR>.*Telescope find_files" "$conf" || \
