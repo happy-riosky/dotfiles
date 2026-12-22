@@ -142,16 +142,23 @@ test_move_window_menu() (
   run_menu() { bash "$script" "$(test_tmux display -p '#{socket_path}')" tty "$win" "$src" "$@"; }
 
   out=$(run_menu stay --print)
-  [ "$(printf '%s\n' "$out" | cut -f1 | tr '\n' ' ')" = '1 2 ' ] || \
-    fail 'move menu must number the other sessions 1..n'
-  [ "$(printf '%s\n' "$out" | cut -f2 | sort | tr '\n' ' ')" = 'dst we|ird ' ] || \
+  [ "$(printf '%s\n' "$out" | cut -f1 | tr '\n' ' ')" = '1 2 n ' ] || \
+    fail 'move menu must number the other sessions 1..n and add n for New Session'
+  [ "$(printf '%s\n' "$out" | cut -f2 | LC_ALL=C sort | tr '\n' ' ')" = 'New Session dst we|ird ' ] || \
     fail 'move menu labels must keep session names intact (tab-separated fields)'
   cmds=$(printf '%s\n' "$out" | cut -f3)
   grep -qxF "move-window -s '$win' -t '$dst:'" <<< "$cmds" || \
     fail 'move menu must target the session next free index (trailing colon)'
   grep -qxF "move-window -s '$win' -t '$odd:'" <<< "$cmds" || \
     fail 'move menu must list every other session'
-  grep -qF "$src" <<< "$out" && \
+  new_cmd=$(printf '%s\n' "$out" | awk -F '\t' '$1 == "n" { print $3 }')
+  grep -q '^command-prompt ' <<< "$new_cmd" || \
+    fail 'New Session item must open a command-prompt'
+  grep -qF "@move-new-name '%%'" <<< "$new_cmd" || \
+    fail 'New Session prompt must pass input through the single-quote-escaped option'
+  grep -qF "$script" <<< "$new_cmd" || \
+    fail 'New Session callback must invoke move-window.sh new'
+  printf '%s\n' "$out" | grep -v '^n	' | grep -qF "$src" && \
     fail 'move menu must not offer the source session'
 
   out=$(run_menu follow --print)
@@ -166,13 +173,26 @@ test_move_window_menu() (
   test_tmux list-windows -t "$src" -F '#{window_id}' | grep -qx "$win" && \
     fail 'move-window must remove the window from the source session'
 
+  test_tmux set-option -w -t "$win" @move-new-name 'new|sess'
+  run_menu stay new
+  fresh_sid=$(test_tmux list-sessions -F '#{session_id} #{session_name}' |
+    awk '$2 == "new|sess" { print $1 }')
+  [ -n "$fresh_sid" ] || fail 'New Session must create the named session'
+  [ "$(test_tmux list-windows -t "$fresh_sid" -F '#{window_index}:#{window_id}:#{window_active}')" = \
+    "0:$win:1" ] || fail 'New Session must hold only the moved window'
+  test_tmux list-windows -t "$dst" -F '#{window_id}' | grep -qx "$win" && \
+    fail 'New Session must remove the window from its source session'
+  [ -z "$(test_tmux show-options -w -v -t "$win" @move-new-name 2>/dev/null || true)" ] || \
+    fail 'New Session must clear the temporary window option'
+
   only_sid=$(test_solo new-session -dP -F '#{session_id}' -s only -x 100 -y 30 'sleep 60')
   only_win=$(test_solo display -p -t "$only_sid:" '#{window_id}')
   if ! out=$(bash "$script" "$(test_solo display -p '#{socket_path}')" tty \
     "$only_win" "$only_sid" stay --print); then
     fail 'move-window.sh must exit 0 when there is no other session'
   fi
-  [ -z "$out" ] || fail 'move menu must stay empty without another session'
+  [ "$(printf '%s\n' "$out" | cut -f1)" = n ] || \
+    fail 'move menu without another session must still offer New Session'
 )
 
 test_merge_window() (
