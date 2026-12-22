@@ -71,6 +71,11 @@ EDITOR/VISUAL 默认值——必须在平台 PATH 就绪后（GUI login shell �
 `check_source_collisions` 等）；用法错误 stderr `usage: ...` + `exit 2`；不支持组合非零退出；
 可移植 bash 3.2/macOS；有 shellcheck 就跑。
 
+## 注释风格
+
+注释只解释“为什么”（意图、约束、非显而易见的权衡），不复述代码做了什么。能由命名和结构
+自解释的实现不加注释；不写与代码实现内容重复的说明。
+
 ## 验证（任何改动后）
 
 ```bash
