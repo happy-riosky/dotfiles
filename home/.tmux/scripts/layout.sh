@@ -1,13 +1,18 @@
 #!/usr/bin/env bash
 # layout.sh - prefix+C-w pane 布局选择弹窗：七个标准布局（tmux 3.8
-# layout_sets[] 全集 = prefix+Space 循环 + prefix+M-1..M-7）fzf --reverse
-# 列表，Enter 后 select-layout 到当前窗口——prefix+Space 盲切 next-layout
-# 的可视补足。--preview 生成铺满预览窗格（fzf 导出的 FZF_PREVIEW_LINES/
-# COLUMNS）的 ASCII 示意图（数字 = pane），尺寸语义对齐 tmux 3.8
-# layout-set.c：main-* 的主 pane 取 main-pane-height/width 选项（默认
-# 24 行/80 列，支持 %）对当前窗口尺寸的占比——Space 产出的"不均分"程度
-# 由此决定，示意图随之（夹在 20%-85% 保可读）；pane 数与 tiled 排布
-# （末行单 pane 占满全宽、tiled-layout-max-columns 上限）取窗口实况。
+# layout_sets[] 全集 = prefix+Space 循环 + prefix+M-1..M-7）加 zen 分列
+# 布局与 focus-zen 专注布局（聚焦 pane 居中、其余隐藏或左右交替分列；
+# 选后经 zen.sh 进入对应模式，退出恢复原布局）fzf --reverse 列表，
+# 标准布局 Enter 后 select-layout 到
+# 当前窗口——prefix+Space 盲切 next-layout 的可视补足。--preview 生成铺满
+# 预览窗格（fzf 导出的 FZF_PREVIEW_LINES/COLUMNS）的 ASCII 示意图（数字 =
+# pane），尺寸语义对齐 tmux 3.8 layout-set.c：main-* 的主 pane 取
+# main-pane-height/width 选项（默认 24 行/80 列，支持 %）对当前窗口尺寸的
+# 占比——Space 产出的"不均分"程度由此决定，示意图随之（夹在 20%-85% 保
+# 可读）；pane 数与 tiled 排布（末行单 pane 占满全宽、
+# tiled-layout-max-columns 上限）取窗口实况；zen 预览按 @zen-width 占
+# 窗宽比例画居中列，其余 pane 按原顺序交替画到左右两侧，空侧标注 filler；
+# focus-zen 预览则恒为居中主 pane + 两侧 filler。
 # 示意图恒恰好放下，故用 --preview-window noinfo 关掉 fzf 默认画在预览区
 # 右上角的滚动偏移标识（1/N，会压住示意图边框）。
 # 交互同 prefix+C-j 会话选择：即焚 switcher 类直跑 popup（不做 3.8
@@ -28,7 +33,9 @@ layouts() {
     main-vertical \
     tiled \
     main-horizontal-mirrored \
-    main-vertical-mirrored
+    main-vertical-mirrored \
+    zen \
+    focus-zen
 }
 
 # pct_or_abs STR BASE DEFAULT：tmux 选项值解析（同 args_string_percentage）
@@ -51,7 +58,7 @@ pct_or_abs() {
 # 邻接边拼盒线字符；直跑无 tmux 时用 stock 默认（4 pane / 120×40 /
 # main-pane 80×24 / 无限列）。
 preview() {
-  local rows cols panes wins ww wh sx sy mh other oh mw ow maxcols
+  local rows cols panes wins ww wh sx sy mh other oh mw ow maxcols zenw
   local mainh mainw otherh otherw
   rows="${FZF_PREVIEW_LINES:-16}" cols="${FZF_PREVIEW_COLUMNS:-40}"
   case "$rows" in ''|*[!0-9]*) rows=16 ;; esac
@@ -67,6 +74,11 @@ preview() {
   otherh="$(tmux show-option -gqv other-pane-height 2>/dev/null || true)"
   otherw="$(tmux show-option -gqv other-pane-width 2>/dev/null || true)"
   maxcols="$(tmux show-option -gqv tiled-layout-max-columns 2>/dev/null || true)"
+  zenw="$(tmux show-option -wqv @zen-width 2>/dev/null || true)"
+  case "$zenw" in
+    ''|*[!0-9]*) zenw="$(tmux show-option -gqv @zen-width 2>/dev/null || true)" ;;
+  esac
+  case "$zenw" in ''|*[!0-9]*) zenw=120 ;; esac
 
   case "$panes" in ''|*[!0-9]*) panes=4 ;; esac
   [ "$panes" -ge 1 ] || panes=4
@@ -110,10 +122,15 @@ preview() {
   mw=$((mw * 100 / (mw + ow + 1)))
 
   awk -v layout="${1:-}" -v W="$cols" -v H="$rows" \
-    -v N="$panes" -v MH="$mh" -v MW="$mw" -v COLMAX="$maxcols" '
-    # rect(x, y, w, h)：左下闭合的格栅矩形，落盘其四边
-    function rect(x, y, w, h,   i, j) {
+    -v N="$panes" -v MH="$mh" -v MW="$mw" -v COLMAX="$maxcols" \
+    -v ZW="$zenw" -v WW="$ww" '
+    # rect(x, y, w, h[, lbl])：左下闭合的格栅矩形，落盘其四边。lbl 缺省
+    # 按创建序编号；"0" 表示无编号（zen 空侧 filler），其余为指定编号。
+    function rect(x, y, w, h, lbl,   i, j) {
       n++; RX[n] = x; RY[n] = y; RW[n] = w; RH[n] = h
+      if (lbl == "") LBL[n] = "auto"
+      else if (lbl == "0") LBL[n] = ""
+      else LBL[n] = lbl
       for (i = x; i < x + w; i++) { HZ[y, i] = 1; HZ[y + h - 1, i] = 1 }
       for (j = y; j < y + h; j++) { VT[j, x] = 1; VT[j, x + w - 1] = 1 }
     }
@@ -158,7 +175,7 @@ preview() {
       if (MH > 85) MH = 85
       if (MW < 20) MW = 20
       if (MW > 85) MW = 85
-      if (N == 1) {
+      if (N == 1 && layout != "zen" && layout != "focus-zen") {
         rect(0, 0, W, H)
       } else if (layout == "even-horizontal") {
         split_h(0, 0, W, H, N)
@@ -201,13 +218,60 @@ preview() {
             rect(x0, y0, x1 - x0 + 1, y1 - y0 + 1)
           }
         }
+      } else if (layout == "zen" || layout == "focus-zen") {
+        # 居中列宽取 @zen-width/window_width 比例（夹在 40%-55% 保两侧
+        # 可读，窄窗也画出三列）；zen 其余 pane 按原顺序交替分左右（左
+        # 2,4,6… / 右 3,5,7…），空侧画标注 filler 的自动占位框（单
+        # pane 时两侧都是 filler）；focus-zen 隐藏其他 pane，恒为两侧
+        # filler。
+        if (ZW <= 0) ZW = 120
+        if (WW <= 0) WW = 120
+        avail = W - 4
+        c = int(avail * ZW / WW)
+        minc = int(avail * 40 / 100)
+        if (minc < 5) minc = 5
+        maxc = int(avail * 55 / 100)
+        if (maxc < minc) maxc = minc
+        if (c < minc) c = minc
+        if (c > maxc) c = maxc
+        rem = avail - c
+        l = int(rem / 2)
+        sep1 = l + 1
+        sep2 = sep1 + c + 1
+        if (layout == "focus-zen") {
+          kl = 0
+          kr = 0
+        } else {
+          kl = int(N / 2)
+          kr = N - 1 - kl
+        }
+        rect(sep1, 0, c + 2, H, "1")
+        if (kl > 0) {
+          for (i = 0; i < kl; i++) {
+            b0 = int(i * (H - 1) / kl)
+            b1 = (i == kl - 1) ? H - 1 : int((i + 1) * (H - 1) / kl)
+            rect(0, b0, sep1 + 1, b1 - b0 + 1, (2 + 2 * i) "")
+          }
+        } else {
+          rect(0, 0, sep1 + 1, H, "filler")
+        }
+        if (kr > 0) {
+          for (i = 0; i < kr; i++) {
+            b0 = int(i * (H - 1) / kr)
+            b1 = (i == kr - 1) ? H - 1 : int((i + 1) * (H - 1) / kr)
+            rect(sep2, b0, W - sep2, b1 - b0 + 1, (3 + 2 * i) "")
+          }
+        } else {
+          rect(sep2, 0, W - sep2, H, "filler")
+        }
       }
       if (n == 0) exit
       for (y = 0; y < H; y++)
         for (x = 0; x < W; x++)
           G[y, x] = (HZ[y, x] || VT[y, x]) ? glyph(y, x) : " "
       for (i = 1; i <= n; i++) {
-        d = i ""
+        if (LBL[i] == "") continue
+        d = (LBL[i] == "auto") ? i "" : LBL[i]
         if (RW[i] >= length(d) + 2 && RH[i] >= 3) {
           cx = RX[i] + int((RW[i] - length(d)) / 2)
           cy = RY[i] + int(RH[i] / 2)
@@ -229,9 +293,20 @@ esac
 
 command -v fzf >/dev/null 2>&1 || exit 0
 
+case $0 in
+  */*) self_dir=${0%/*} ;;
+  *)   self_dir=. ;;
+esac
+
 # 弹窗内解析当前窗口（popup client → 会话当前窗口），后续显式 -t。
 win="$(tmux display-message -p '#{window_id}')"
 sel="$(layouts | fzf --reverse --cycle \
   --preview-window noinfo --preview "$0 --preview {}")" || exit 0
 [ -n "$sel" ] || exit 0
+if [ "$sel" = zen ]; then
+  # zen 是带退出还原生命周期的模式，不能经 select-layout 应用。
+  exec "$self_dir/zen.sh" on "$win"
+elif [ "$sel" = focus-zen ]; then
+  exec "$self_dir/zen.sh" focus "$win"
+fi
 exec tmux select-layout -t "$win" "$sel"

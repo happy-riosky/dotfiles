@@ -52,7 +52,7 @@ test_update_environment_keeps_term_vars() {
 # prefix+O 契约：ocv-client+真实 ocv 优先、opencode 兜底；都缺则不开窗。
 test_prefix_o_fallback_chain() {
   local conf="$ROOT/home/.tmux.conf"
-  grep -q '^bind O run ' "$conf" || \
+  grep -qE "^bind( -N '[^']*')? O run " "$conf" || \
     fail 'prefix+O must be a guarded run-shell binding'
   grep -q 'command -v ocv-client' "$conf" && grep -q 'command -v ocv ' "$conf" || \
     fail 'prefix+O does not require both OCV wrapper and binary'
@@ -94,9 +94,9 @@ test_opencode_v2_page_keys() {
 # %% 会让后续 move-window 收到字面 %%（实测翻车），故禁用 %%。
 test_prefix_dot_renumber_binding() {
   local conf="$ROOT/home/.tmux.conf" line
-  grep -q '^bind \. command-prompt' "$conf" || \
+  grep -qE "^bind( -N '[^']*')? \. command-prompt" "$conf" || \
     fail 'prefix+. must stay a command-prompt binding'
-  line="$(grep '^bind \. ' "$conf")"
+  line="$(grep -E "^bind( -N '[^']*')? \. " "$conf")"
   case "$line" in *%%*) \
     fail 'prefix+. template must not use %% (only first occurrence is substituted)' ;; \
   esac
@@ -246,9 +246,9 @@ test_merge_window() (
 # 绑定保留为 <3.8 平台 fallback。
 test_palette_binding() {
   local conf="$ROOT/home/.tmux.conf" script="$ROOT/home/.tmux/scripts/palette.sh"
-  grep -q '^bind C-k display-popup' "$conf" || \
+  grep -qE "^bind( -N '[^']*')? C-k display-popup" "$conf" || \
     fail 'prefix+C-k legacy display-popup binding missing (<3.8 fallback)'
-  grep -qE 'bind C-k new-pane .*palette\.sh --direct' "$conf" || \
+  grep -qE "bind( -N '[^']*')? C-k new-pane .*palette\.sh --direct" "$conf" || \
     fail 'prefix+C-k 3.8+ floating pane binding missing'
   grep -qF "~/.tmux/scripts/palette.sh" "$conf" || \
     fail 'prefix+C-k must launch the managed palette script'
@@ -291,18 +291,18 @@ test_floating_pane_bindings() {
   for spec in 'C-l lazygit' 'C-y yazi' 'C-g askai' 'C-t zsh' 'C-d gd' \
     'C-f rmpc' 'C-s sisyphus.sh --direct' 'C-v nvim'; do
     key=${spec%% *}; marker=${spec#* }
-    grep -q "^bind $key display-popup" "$conf" || \
+    grep -qE "^bind( -N '[^']*')? $key display-popup" "$conf" || \
       fail "prefix+$key legacy display-popup binding missing (<3.8 fallback)"
-    grep -qE "bind $key new-pane .*$marker" "$conf" || \
+    grep -qE "bind( -N '[^']*')? $key new-pane .*$marker" "$conf" || \
       fail "prefix+$key 3.8+ floating pane binding missing"
   done
-  grep -qE 'bind C-l new-pane .*LG_CONFIG_FILE' "$conf" || \
+  grep -qE "bind( -N '[^']*')? C-l new-pane .*LG_CONFIG_FILE" "$conf" || \
     fail 'prefix+C-l floating pane must assemble LG_CONFIG_FILE'
-  grep -qF "bind C-v new-pane -x 90% -y 90% -X 5% -Y 5% -c '#{pane_current_path}'" "$conf" || \
+  grep -qE "bind( -N '[^']*')? C-v new-pane -x 90% -y 90% -X 5% -Y 5% -c '#{pane_current_path}'" "$conf" || \
     fail 'prefix+C-v floating pane must preserve geometry and pane cwd'
-  grep -qE 'bind C-v new-pane .*command -v nvim .*exec nvim -c .*nnoremap q :qa<CR>.*Telescope find_files' "$conf" || \
+  grep -qE "bind( -N '[^']*')? C-v new-pane .*command -v nvim .*exec nvim -c .*nnoremap q :qa<CR>.*Telescope find_files" "$conf" || \
     fail 'prefix+C-v floating pane must preserve guarded direct nvim search startup'
-  ! grep 'bind C-v new-pane' "$conf" | grep -q 'new-session' || \
+  ! grep 'C-v new-pane' "$conf" | grep -q 'new-session' || \
     fail 'prefix+C-v floating pane must not start a nested tmux session'
   grep -qF 'join-pane -h -t !' "$conf" || \
     fail 'prefix+V horizontal join missing'
@@ -595,8 +595,8 @@ EOF
 # run 绑定参数触发时做格式展开，单写会被外层吞成当前窗口常量。
 test_relative_shift_bindings() {
   local conf="$ROOT/home/.tmux.conf"
-  grep -q '^bind S-Left run ' "$conf" || fail 'prefix+S-Left shift binding missing'
-  grep -q '^bind S-Right run ' "$conf" || fail 'prefix+S-Right shift binding missing'
+  grep -qE "^bind( -N '[^']*')? S-Left run " "$conf" || fail 'prefix+S-Left shift binding missing'
+  grep -qE "^bind( -N '[^']*')? S-Right run " "$conf" || fail 'prefix+S-Right shift binding missing'
   grep -qF 'tmux swap-window -d -t -1' "$conf" || \
     fail 'S-Left must swap with -d (focus follows the window)'
   grep -qF 'tmux swap-window -d -t +1' "$conf" || \
@@ -613,19 +613,23 @@ test_relative_shift_bindings() {
 # runtime 解析的当前窗口。
 test_layout_picker_binding() {
   local conf="$ROOT/home/.tmux.conf" script="$ROOT/home/.tmux/scripts/layout.sh" name
-  grep -q '^bind C-w display-popup' "$conf" || \
+  grep -qE "^bind( -N '[^']*')? C-w display-popup" "$conf" || \
     fail 'prefix+C-w layout popup binding missing'
   grep -qF "~/.tmux/scripts/layout.sh" "$conf" || \
     fail 'prefix+C-w must launch the managed layout script'
-  ! grep -qE 'bind C-w new-pane' "$conf" || \
+  ! grep -qE 'bind( -N .[^ ]* .*)? C-w new-pane' "$conf" || \
     fail 'prefix+C-w must stay a popup switcher (no 3.8 floating pane binding)'
-  if grep -A2 '^bind C-w display-popup' "$conf" | grep -qE '^ *-[wh] '; then
+  if grep -A2 -E "^bind( -N '[^']*')? C-w display-popup" "$conf" | grep -qE '^ *-[wh] '; then
     fail 'layout popup must inherit the stock popup size (same as prefix+C-j)'
   fi
   for name in even-horizontal even-vertical main-horizontal main-vertical \
     tiled main-horizontal-mirrored main-vertical-mirrored; do
     grep -q "$name" "$script" || fail "layout.sh is missing the $name entry"
   done
+  grep -qF 'zen.sh' "$script" || \
+    fail 'layout.sh must launch zen.sh for the zen layout entry'
+  grep -qF 'focus-zen' "$script" || \
+    fail 'layout.sh is missing the focus-zen entry'
   grep -qF "display-message -p '#{window_id}'" "$script" || \
     fail 'layout.sh must resolve the current window at popup runtime'
   grep -qF 'select-layout -t "$win"' "$script" || \
@@ -671,20 +675,40 @@ EOF
   [ "$(tail -n 1 "$tmp/tmux.args")" = 'select-layout -t @7 tiled' ] || \
     fail 'layout.sh did not apply the selected layout to the resolved window'
   for name in even-horizontal even-vertical main-horizontal main-vertical \
-    tiled main-horizontal-mirrored main-vertical-mirrored; do
+    tiled main-horizontal-mirrored main-vertical-mirrored zen focus-zen; do
     grep -q "$name" "$tmp/fzf.stdin" || fail "layout picker list lost $name"
   done
+
+  # zen 选项不是 tmux 内置布局：不得 select-layout，必须经 zen.sh 在当前
+  # 解析出的窗口上进入 zen（fake tmux 记录到 @zen-active 探测即证）。
+  rm -f "$tmp/tmux.args"
+  FZF_SELECTION=zen PATH="$tmp/bin:$PATH" bash "$ROOT/home/.tmux/scripts/layout.sh"
+  ! grep -q '^select-layout ' "$tmp/tmux.args" || \
+    fail 'zen layout must not be applied via select-layout'
+  grep -q '^show -w -v -t @7 @zen-active$' "$tmp/tmux.args" || \
+    fail 'zen layout entry must invoke zen.sh on the resolved window'
+
+  rm -f "$tmp/tmux.args"
+  FZF_SELECTION=focus-zen PATH="$tmp/bin:$PATH" bash "$ROOT/home/.tmux/scripts/layout.sh"
+  ! grep -q '^select-layout ' "$tmp/tmux.args" || \
+    fail 'focus-zen layout must not be applied via select-layout'
+  grep -q '^show -w -v -t @7 @zen-active$' "$tmp/tmux.args" || \
+    fail 'focus-zen layout entry must invoke zen.sh on the resolved window'
 
   rm -f "$tmp/tmux.args"
   FZF_FAIL=1 PATH="$tmp/bin:$PATH" bash "$ROOT/home/.tmux/scripts/layout.sh"
   [ "$(wc -l < "$tmp/tmux.args" | tr -d ' ')" = 1 ] || \
     fail 'layout picker cancel must leave only the window probe (no select-layout)'
 
-  local tiled_preview mv_preview
+  local tiled_preview mv_preview zen_preview fzen_preview
   tiled_preview="$(FZF_PREVIEW_LINES=12 FZF_PREVIEW_COLUMNS=40 \
     PATH="$tmp/bin:$PATH" bash "$ROOT/home/.tmux/scripts/layout.sh" --preview tiled)"
   mv_preview="$(FZF_PREVIEW_LINES=12 FZF_PREVIEW_COLUMNS=40 \
     PATH="$tmp/bin:$PATH" bash "$ROOT/home/.tmux/scripts/layout.sh" --preview main-vertical)"
+  zen_preview="$(FZF_PREVIEW_LINES=12 FZF_PREVIEW_COLUMNS=40 \
+    PATH="$tmp/bin:$PATH" bash "$ROOT/home/.tmux/scripts/layout.sh" --preview zen)"
+  fzen_preview="$(FZF_PREVIEW_LINES=12 FZF_PREVIEW_COLUMNS=40 \
+    PATH="$tmp/bin:$PATH" bash "$ROOT/home/.tmux/scripts/layout.sh" --preview focus-zen)"
   [ "$(printf '%s\n' "$tiled_preview" | wc -l | tr -d ' ')" = 12 ] || \
     fail 'layout preview did not fill the preview pane height'
   grep -q '^┌.*┐$' <<<"$tiled_preview" || \
@@ -695,6 +719,22 @@ EOF
     fail 'layout previews are identical across layouts'
   grep -q 4 <<<"$tiled_preview" || \
     fail 'tiled preview diagram lost pane numbers'
+  [ "$(printf '%s\n' "$zen_preview" | wc -l | tr -d ' ')" = 12 ] || \
+    fail 'zen preview did not fill the preview pane height'
+  grep -q '^┌.*┐$' <<<"$zen_preview" || \
+    fail 'zen preview top border does not span the preview pane width'
+  [ "$zen_preview" != "$tiled_preview" ] && [ "$zen_preview" != "$mv_preview" ] || \
+    fail 'zen preview must be distinct from standard layouts'
+  grep -q '┤' <<<"$zen_preview" || \
+    fail 'zen preview lost side-column stacking borders'
+  grep -q 4 <<<"$zen_preview" || \
+    fail 'zen preview diagram lost side pane numbers'
+  [ "$(printf '%s\n' "$fzen_preview" | wc -l | tr -d ' ')" = 12 ] || \
+    fail 'focus-zen preview did not fill the preview pane height'
+  [ "$(grep -oi filler <<<"$fzen_preview" | wc -l | tr -d ' ')" = 2 ] || \
+    fail 'focus-zen preview must show both side fillers'
+  [ "$fzen_preview" != "$zen_preview" ] || \
+    fail 'focus-zen preview must differ from zen preview'
 
   # 不均分程度跟随 tmux 实况：main-pane-height=15 / 窗口高 20 → 主 pane
   # 占 75%，20 行示意图的分隔线落在第 16 行。
@@ -718,6 +758,30 @@ EOF
     '├'*) ;;
     *) fail 'main-horizontal preview must size the main pane from main-pane-height (15/20)' ;;
   esac
+
+  # zen 空侧标注 filler：2 pane（左 2 / 中 1 / 右 filler）与 1 pane（中 1 /
+  # 两侧 filler）都画实际三列形状。
+  mkdir -p "$tmp/bin3"
+  cat > "$tmp/bin3/tmux" <<'EOF'
+#!/usr/bin/env bash
+case "$*" in
+  *window_panes*) printf '%s\n' "${ZEN_TEST_PANES:-2}" ;;
+  *window_width*x*window_height*) printf '200x50\n' ;;
+  *@zen-width*) printf '120\n' ;;
+esac
+EOF
+  chmod +x "$tmp/bin3/tmux"
+  local zen2_preview zen1_preview
+  zen2_preview="$(FZF_PREVIEW_LINES=12 FZF_PREVIEW_COLUMNS=40 \
+    PATH="$tmp/bin3:$PATH" bash "$ROOT/home/.tmux/scripts/layout.sh" --preview zen)"
+  grep -qi filler <<<"$zen2_preview" || \
+    fail 'zen preview must label the empty-side filler'
+  grep -q 2 <<<"$zen2_preview" || \
+    fail 'zen preview lost the left sibling pane'
+  zen1_preview="$(ZEN_TEST_PANES=1 FZF_PREVIEW_LINES=12 FZF_PREVIEW_COLUMNS=40 \
+    PATH="$tmp/bin3:$PATH" bash "$ROOT/home/.tmux/scripts/layout.sh" --preview zen)"
+  [ "$(grep -oi filler <<<"$zen1_preview" | wc -l | tr -d ' ')" = 2 ] || \
+    fail 'zen single-pane preview must show both side fillers'
   rm -rf "$tmp"
 }
 
@@ -743,9 +807,9 @@ test_fingers_action_binding() {
     fail '@fingers-main-action must dispatch to fingers-action'
   grep -qF 'set -g @fingers-enable-bindings 0' "$conf" || \
     fail '@fingers-enable-bindings must be disabled for manual pane/client bindings'
-  grep -qF "bind f run -b \"#{@fingers-cli} start #{pane_id} --main-action 'fingers-action #{pane_id} #{client_name}' --ctrl-action 'fingers-action --ctrl #{pane_id} #{client_name}'\"" "$conf" || \
+  grep -qE "bind( -N '[^']*')? f run -b \"#\{@fingers-cli\} start #\{pane_id\} --main-action 'fingers-action #\{pane_id\} #\{client_name\}' --ctrl-action 'fingers-action --ctrl #\{pane_id\} #\{client_name\}'\"" "$conf" || \
     fail 'prefix+f must pass pane_id and client_name to fingers-action for main and ctrl actions'
-  grep -qF 'bind J run -b "#{@fingers-cli} start --mode jump #{pane_id}"' "$conf" || \
+  grep -qE "bind( -N '[^']*')? J run -b \"#\{@fingers-cli\} start --mode jump #\{pane_id\}\"" "$conf" || \
     fail 'prefix+J jump binding must be preserved with manual root bindings'
   grep -qF -- '--patterns url --main-action :open:' "$conf" || \
     fail 'prefix+u URL opener binding must stay unchanged'
