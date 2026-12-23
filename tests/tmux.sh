@@ -82,7 +82,9 @@ test_opencode_v2_page_keys() {
   expanded_re="$(printf '%s\n' "$page_re" | sed 's/\\//g')"
   for comm in \
     'S+   /Users/test/.nvm/opencode/bin/opencode' \
-    'S+   /Users/test/.cache/ocv/bin/.ocv'; do
+    'S+   /Users/test/.cache/ocv/bin/.ocv' \
+    'S+   /usr/bin/python3' \
+    'S+   /opt/venv/bin/python3.11'; do
     printf '%s\n' "$comm" | grep -qE "$expanded_re" || \
       fail "is_page loses OpenCode after tmux expansion: $comm"
   done
@@ -117,6 +119,12 @@ test_prefix_dot_renumber_binding() {
 # 字面分号、整条命令静默失效，实测），故断言命令里没有 \;。
 test_move_window_menu() (
   local conf="$ROOT/home/.tmux.conf" script="$ROOT/home/.tmux/scripts/move-window.sh"
+  grep -qF "Swap Left' l { swap-window -d -t :-1 }" "$conf" || \
+    fail 'Swap Left must use -d so focus follows the window'
+  grep -qF "Swap Right' r { swap-window -d -t :+1 }" "$conf" || \
+    fail 'Swap Right must use -d so focus follows the window'
+  grep -qF "Swap Marked' s { swap-window -d }" "$conf" || \
+    fail 'Swap Marked must use -d so focus follows the window'
   grep -qF "#{?#{>:#{session_windows},1},,-}Move to Session' M {" "$conf" || \
     fail 'Move to Session menu item must be guarded by session_windows>1'
   grep -qF "'Move + Follow' F {" "$conf" || \
