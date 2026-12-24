@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# -gt 0 ]]; then
+  printf 'usage: ocn\n' >&2
+  exit 2
+fi
+
+command -v nvim >/dev/null 2>&1 || {
+  printf 'ocn: nvim is required\n' >&2
+  exit 1
+}
+
+exec nvim -c 'lua require("custom.opencode_sessions").open()'
