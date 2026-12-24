@@ -3,11 +3,13 @@
 #
 # 调用：
 #   fingers-action <pane_id> [client_name]
-#       # 普通 hint（stdin 为选中的匹配文本）：仅 ses_* 用 ocv 直开，
-#       # 其他文本静默（插件执行 action 前已复制到 buffer/剪贴板）
+#       # 普通 hint（stdin 为选中的匹配文本）：仅 ses_* 用 ocv 在当前 pane
+#       # 直开（respawn-pane），其他文本静默（插件执行 action 前已复制到
+#       # buffer/剪贴板）
 #   fingers-action --ctrl <pane_id> [client_name]
 #       # ctrl+hint：已存在的文件/目录弹出 display-menu 选择打开方式；
-#       # 其他文本（含 ses_*，不触发 ocv）沿用插件默认 :open: 系统打开
+#       # Neovim 走 floating pane（旧 tmux 回退新窗口），Browser/Open 走系统
+#       # 打开器；其他文本（含 ses_*，不触发 ocv）沿用插件默认 :open:
 #   fingers-action --act <nvim|browser|open> <base64-target> [pane_id]
 #       # 菜单项回调
 set -euo pipefail
@@ -42,13 +44,26 @@ new_window() {
   fi
 }
 
+floating_pane() {
+  local pane=$1 cwd=$2 command=$3 args=()
+  [ -n "$pane" ] && args+=(-t "$pane")
+  if tmux new-pane "${args[@]}" -x 90% -y 90% -X 5% -Y 5% -c "$cwd" "$command" 2>/dev/null; then
+    return 0
+  fi
+  new_window "$pane" "$cwd" "$command"
+}
+
 open_session() {
   local id=$1 pane=$2 app command
   app=$(zsh -c 'if command -v ocv-client >/dev/null 2>&1 && command -v ocv >/dev/null 2>&1; then command -v ocv-client; elif command -v opencode >/dev/null 2>&1; then command -v opencode; fi' \
     </dev/null 2>/dev/null) || app=""
   [ -n "$app" ] || return 0
   command="exec zsh -c $(quote_sh 'exec "$1" --session "$2"') sh $(quote_sh "$app") $(quote_sh "$id")"
-  new_window "$pane" "$PWD" "$command"
+  if [ -n "$pane" ]; then
+    tmux respawn-pane -k -t "$pane" -c "$PWD" "$command"
+  else
+    tmux respawn-pane -k -c "$PWD" "$command"
+  fi
 }
 
 open_nvim() {
@@ -61,7 +76,7 @@ open_nvim() {
     base=$(basename -- "$target")
     command="exec nvim -- $(quote_sh "$base")"
   fi
-  new_window "$pane" "$dir" "$command"
+  floating_pane "$pane" "$dir" "$command"
 }
 
 open_browser() {

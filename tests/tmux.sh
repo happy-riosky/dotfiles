@@ -806,10 +806,11 @@ test_no_comma_style_inside_conditional() {
   fi
 }
 
-# prefix+f action 分发契约：普通 hint 经 fingers-action 仅处理 ses_*（直接
-# 打开 OCV 会话），其他文本静默（插件已预复制）；ctrl+hint 经同一脚本
-# --ctrl 对已存在文件/目录弹打开方式菜单，其他文本沿用插件默认 :open:；
-# root 绑定手动传 pane/client，prefix+u / prefix+F 不受影响。
+# prefix+f action 分发契约：普通 hint 经 fingers-action 仅处理 ses_*（在
+# 当前 pane 用 respawn-pane 直接打开 OCV 会话），其他文本静默（插件已
+# 预复制）；ctrl+hint 经同一脚本 --ctrl 对已存在文件/目录弹打开方式菜单，
+# Neovim 走 floating pane（旧 tmux 回退新窗口），其他文本沿用插件默认
+# :open:；root 绑定手动传 pane/client，prefix+u / prefix+F 不受影响。
 test_fingers_action_binding() {
   local conf="$ROOT/home/.tmux.conf" script="$ROOT/home/.local/bin/fingers-action"
   [ -x "$script" ] || fail 'fingers-action must be an executable managed script'
@@ -836,6 +837,9 @@ test_fingers_action_dispatch() {
   mkdir -p "$tmp/bin" "$tmp/home/.config/yazi/scripts" "$tmp/work/dir with space"
   cat > "$tmp/bin/tmux" <<EOF
 #!/usr/bin/env bash
+if [ "\${1:-}" = new-pane ] && [ -e "$tmp/fail-new-pane" ]; then
+  exit 1
+fi
 {
   printf 'CALL'
   for arg in "\$@"; do printf '\\t%s' "\$arg"; done
@@ -873,11 +877,15 @@ EOF
     (cd "$tmp/work" && PATH="$tmp/bin:$PATH" HOME="$tmp/home" bash "$script" "$@")
   }
 
-  # ses_*：普通 hint 直接开新窗口，不弹菜单
+  # ses_*：普通 hint 在当前 pane 直接 respawn 打开会话，不新开窗口、不弹菜单
   : > "$tmp/tmux.log"
   printf 'ses_12345678' | run_fingers_action '%3' '/dev/ttys000'
-  grep -q '^CALL.*new-window' "$tmp/tmux.log" || \
-    fail 'fingers-action did not open a tmux window for ses_*'
+  grep -q '^CALL.*respawn-pane' "$tmp/tmux.log" || \
+    fail 'fingers-action did not respawn the current pane for ses_*'
+  grep -qF $'\t-k\t-t\t%3\t' "$tmp/tmux.log" || \
+    fail 'ses_* respawn must target the hint pane with -k'
+  ! grep -q '^CALL.*new-window' "$tmp/tmux.log" || \
+    fail 'ses_* must open in the current pane, not a new window'
   grep -qF -- '--session' "$tmp/tmux.log" || \
     fail 'ses_* launch lost --session'
   grep -qF 'ses_12345678' "$tmp/tmux.log" || \
@@ -917,12 +925,17 @@ EOF
     *"$file"*) fail 'menu callback must not embed raw target path' ;;
   esac
 
-  # Neovim 回调：cwd 切到文件父目录，特殊字符文件名作为单个参数传递
+  # Neovim 回调：floating pane 打开，cwd 切到文件父目录，特殊字符文件名作为
+  # 单个参数传递
   : > "$tmp/tmux.log"
   run_fingers_action --act nvim "$enc" '%3'
-  grep -q '^CALL.*new-window' "$tmp/tmux.log" || \
-    fail 'Neovim menu callback did not launch a new tmux window'
-  cmd=$(grep '^CALL.*new-window' "$tmp/tmux.log" | awk -F '\t' '{print $NF}')
+  grep -q '^CALL.*new-pane' "$tmp/tmux.log" || \
+    fail 'Neovim menu callback did not launch a floating pane'
+  grep -qF $'\t-x\t90%\t-y\t90%\t-X\t5%\t-Y\t5%\t' "$tmp/tmux.log" || \
+    fail 'Neovim callback floating pane geometry missing'
+  ! grep -q '^CALL.*new-window' "$tmp/tmux.log" || \
+    fail 'Neovim menu callback must use floating pane, not a new window'
+  cmd=$(grep '^CALL.*new-pane' "$tmp/tmux.log" | awk -F '\t' '{print $NF}')
   (cd "$tmp/work/dir with space" && PATH="$tmp/bin:$PATH" sh -c "$cmd") || \
     fail 'Neovim callback command failed to execute'
   [ "$(cat "$tmp/nvim.cwd")" = "$tmp/work/dir with space" ] || \
@@ -948,10 +961,16 @@ EOF
   ! grep -qF 'Browser' "$tmp/tmux.log" || fail 'directory menu must not offer Browser'
   : > "$tmp/tmux.log"
   run_fingers_action --act nvim "$denc" '%3'
-  cmd=$(grep '^CALL.*new-window' "$tmp/tmux.log" | awk -F '\t' '{print $NF}')
+  cmd=$(grep '^CALL.*new-pane' "$tmp/tmux.log" | awk -F '\t' '{print $NF}')
   grep -qF 'exec nvim -- .' <<< "$cmd" || fail 'directory Neovim callback must open nvim .'
   grep -qF -- "-c	$dir" "$tmp/tmux.log" || \
     fail 'directory Neovim callback must start in the selected directory'
+  : > "$tmp/tmux.log"
+  : > "$tmp/fail-new-pane"
+  run_fingers_action --act nvim "$denc" '%3'
+  rm -f "$tmp/fail-new-pane"
+  grep -q '^CALL.*new-window' "$tmp/tmux.log" || \
+    fail 'Neovim callback must fall back to a new window when new-pane is unavailable'
 
   # ~/ 路径在 ctrl+hint 下也解析到 $HOME 并弹菜单
   : > "$tmp/home/home file.txt"
@@ -969,10 +988,8 @@ EOF
     fail 'ctrl+hint fallback did not use default system opener'
   grep -qF 'OPEN:ses_12345678' "$tmp/opener.log" || \
     fail 'ctrl+hint on ses_* must fall back to default opener, not ocv'
-  ! grep -q '^CALL.*new-window' "$tmp/tmux.log" || \
-    fail 'ctrl+hint must not launch ocv (new-window) for ses_*'
-  ! grep -q '^CALL.*display-menu' "$tmp/tmux.log" || \
-    fail 'ctrl+hint fallback text must not open display-menu'
+  [ ! -s "$tmp/tmux.log" ] || \
+    fail 'ctrl+hint fallback must not call tmux (menu/pane/respawn)'
 
   # Browser/Open 回调：分别走 yazi 默认浏览器 helper 与系统 opener
   : > "$tmp/opener.log"
