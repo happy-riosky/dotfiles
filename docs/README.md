@@ -21,6 +21,7 @@
 | [opencode.md](opencode.md) | OpenCode/OCV 单一 server 决策与迁移风险 |
 | [gh.md](gh.md) | gh-dash 的终端运行时陷阱与诊断方法 |
 | [neovim.md](neovim.md) | Neovim 维护与 Markdown 兼容取舍 |
+| [tmux.md](tmux.md) | tmux-fingers 中文换行补丁与重建 |
 | [rmpc.md](rmpc.md) | rmpc/MPD 的外部行为与排障 |
 | [Obsidian `obs`](../manual/obsidian/README.md) | 本仓库包装命令的安装、用法与设计 |
 | [键盘键位](../manual/keyboards/vial/README.md) | Vial 与 [karabiner-miryoku](../manual/keyboards/karabiner-miryoku/README.md) 的手动配置入口 |

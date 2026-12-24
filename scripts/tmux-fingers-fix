@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+plugin="$HOME/.tmux/plugins/tmux-fingers"
+patch="$ROOT/plugin-lists/patches/tmux-fingers-display-width.patch"
+
+if [[ $# -ne 0 ]]; then
+  printf 'usage: scripts/tmux-fingers-fix\n' >&2
+  exit 2
+fi
+
+for tool in git crystal shards; do
+  if ! command -v "$tool" >/dev/null 2>&1; then
+    printf 'tmux-fingers-fix: required command not found: %s\n' "$tool" >&2
+    exit 1
+  fi
+done
+
+if [[ ! -d "$plugin/.git" || -L "$plugin" || -L "$plugin/bin" ]] ||
+  [[ "$(git -C "$plugin" remote get-url origin)" != https://github.com/Morantron/tmux-fingers.git ]]; then
+  printf 'tmux-fingers-fix: install the upstream plugin first: %s\n' "$plugin" >&2
+  exit 1
+fi
+
+# Neither a failed build nor a plugin update should leave its checkout patched.
+build="$(mktemp -d "${TMPDIR:-/tmp}/tmux-fingers-build.XXXXXX")"
+staged=''
+cleanup() {
+  [[ -z "$staged" ]] || rm -f -- "$staged"
+  rm -rf -- "$build"
+}
+trap cleanup EXIT
+git -C "$plugin" archive HEAD | tar -xf - -C "$build"
+if ! git -C "$build" apply "$patch"; then
+  printf 'tmux-fingers-fix: patch does not apply to the installed revision\n' >&2
+  exit 1
+fi
+(
+  cd "$build"
+  shards build --production --release
+)
+mkdir -p "$plugin/bin"
+staged="$(mktemp "$plugin/bin/.tmux-fingers.XXXXXX")"
+install -m 755 "$build/bin/tmux-fingers" "$staged"
+mv -f -- "$staged" "$plugin/bin/tmux-fingers"
+staged=''
+printf 'Installed %s. If tmux is running, reload its configuration.\n' "$plugin/bin/tmux-fingers"

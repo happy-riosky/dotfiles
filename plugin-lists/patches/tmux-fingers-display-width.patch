@@ -1,0 +1,230 @@
+diff --git a/src/fingers/action_runner.cr b/src/fingers/action_runner.cr
+index b50e949..bf62f10 100644
+--- a/src/fingers/action_runner.cr
++++ b/src/fingers/action_runner.cr
+@@ -76,12 +76,14 @@ module Fingers
+     end
+
+     def jump
+-      return nil if offset.nil?
++      position = offset
++      return nil unless position
++      row, steps = position
+
+       `tmux copy-mode -t #{original_pane.pane_id}`
+       `tmux send-keys -t #{original_pane.pane_id} -X top-line`
+-      `tmux send-keys -t #{original_pane.pane_id} -N #{offset.not_nil![0]} -X cursor-down`
+-      `tmux send-keys -t #{original_pane.pane_id} -N #{offset.not_nil![1]} -X cursor-right`
++      `tmux send-keys -t #{original_pane.pane_id} -N #{row} -X cursor-down` if row > 0
++      `tmux send-keys -t #{original_pane.pane_id} -N #{steps} -X cursor-right` if steps > 0
+
+       nil
+     end
+diff --git a/src/fingers/commands/start.cr b/src/fingers/commands/start.cr
+index 31a996d..8164e9b 100644
+--- a/src/fingers/commands/start.cr
++++ b/src/fingers/commands/start.cr
+@@ -234,10 +234,8 @@ module Fingers::Commands
+     end
+
+     private def needs_resize?
+-      pane_width = target_pane.pane_width.to_i
+-      pane_contents.any? do |line|
+-        line.bytesize > line.size || line.size > pane_width
+-      end
++      fingers_window.window_width != target_pane.pane_width ||
++        fingers_window.window_height != target_pane.pane_height
+     end
+
+     private def teardown
+diff --git a/src/fingers/display_width.cr b/src/fingers/display_width.cr
+new file mode 100644
+index 0000000..95e325c
+--- /dev/null
++++ b/src/fingers/display_width.cr
+@@ -0,0 +1,42 @@
++lib LibC
++  fun setlocale(category : Int, locale : Char*) : Char*
++  fun wcwidth(codepoint : Int) : Int
++end
++
++module Fingers::DisplayWidth
++  # Crystal starts in the C locale; use UTF-8 even when tmux exports LC_ALL=C.
++  LC_CTYPE    = {% if flag?(:darwin) %} 2 {% else %} 0 {% end %}
++  UTF8_LOCALE = !LibC.setlocale(LC_CTYPE, "C.UTF-8").null? ||
++                !LibC.setlocale(LC_CTYPE, "en_US.UTF-8").null?
++
++  def self.of(text : String) : Int32
++    return text.bytesize if text.ascii_only?
++    text.each_grapheme.sum { |cluster| of(cluster) }
++  end
++
++  def self.of(cluster : String::Grapheme) : Int32
++    raise "A UTF-8 locale is required to measure terminal text" unless UTF8_LOCALE
++    cluster.to_s.each_char.max_of do |char|
++      width = LibC.wcwidth(char.ord)
++      width < 0 ? 1 : width
++    end
++  end
++
++  def self.pad_row(text : String, width : Int32) : String
++    column = 0
++    String.build do |output|
++      text.scan(/\e\[[0-9;]*m|\t|[^\e\t]+|\e/) do |match|
++        part = match[0]
++        if part == "\t"
++          spaces = 8 - column % 8
++          output << " " * spaces
++          column += spaces
++        else
++          column += of(part) unless part.starts_with?("\e[")
++          output << part
++        end
++      end
++      output << " " * (width - column) if column < width
++    end
++  end
++end
+diff --git a/src/fingers/hinter.cr b/src/fingers/hinter.cr
+index 0a9695f..2fae2ae 100644
+--- a/src/fingers/hinter.cr
++++ b/src/fingers/hinter.cr
+@@ -77,17 +77,8 @@ module Fingers
+       :target_by_text
+
+     def process_line(line, line_index, ending)
+-      tab_positions = tab_positions_for(line)
+       result = line.gsub(pattern) { |_m| replace($~, line_index) }
+-      initial_length = result.size
+-      result = expand_tabs(result, tab_positions)
+-      tab_correction = result.size - initial_length
+-
+-      result = Fingers.config.backdrop_style + result
+-      double_width_correction = ((line.bytesize - line.size) / 3).round.to_i
+-      padding_amount = (width - line.size - double_width_correction - tab_correction)
+-      padding = padding_amount > 0 ? " " * padding_amount : ""
+-      output.print(result + padding + ending)
++      output.print(Fingers.config.backdrop_style + DisplayWidth.pad_row(result, width) + ending)
+     end
+
+     def pattern : Regex
+@@ -114,15 +105,13 @@ module Fingers
+       captured_text = captured_text_for_match(match)
+       relative_capture_offset = relative_capture_offset_for_match(match, captured_text)
+
+-      absolute_offset = {
+-        line_index,
+-        match.begin(0) + (relative_capture_offset ? relative_capture_offset[0] : 0)
+-      }
++      start = match.begin(0) + (relative_capture_offset.try(&.[0]) || 0)
++      absolute_offset = {line_index, reuse_hints ? start : cursor_steps(match.string[0, start])}
+
+       hint = hint_for_text(captured_text)
+
+       # hint is longer than highlighted text, put it back in hint stack
+-      if hint.size > captured_text.size
++      if DisplayWidth.of(hint) > DisplayWidth.of(captured_text)
+         hints.push(hint)
+         return text
+       end
+@@ -145,6 +134,11 @@ module Fingers
+       match["match"]? || match[0]
+     end
+
++    private def cursor_steps(prefix)
++      # tmux skips the padding cell of a wide glyph on each cursor-right.
++      prefix.each_grapheme.count { |cluster| DisplayWidth.of(cluster) > 0 }
++    end
++
+     def hint_for_text(text)
+       return pop_hint! unless reuse_hints
+
+@@ -232,32 +226,6 @@ module Fingers
+       result
+     end
+
+-    def tab_positions_for(line)
+-      positions = [] of Int32
+-      offset = 0
+-
+-      loop do
+-        index = line.index("\t", offset)
+-
+-        break unless index
+-        positions << index
+-        offset = index + 1
+-      end
+-
+-      positions
+-    end
+-
+-    def expand_tabs(line, tab_positions)
+-      correction = 0
+-      line.gsub(/\t/) do |_|
+-        tab_position = tab_positions.shift?
+-        next "\t" unless tab_position
+-        spaces = 8 - ((tab_position + correction) % 8)
+-        correction += spaces - 1
+-        " " * spaces
+-      end
+-    end
+-
+     private property lines : Array(String)
+   end
+ end
+diff --git a/src/fingers/match_formatter.cr b/src/fingers/match_formatter.cr
+index 740e258..1cb78d8 100644
+--- a/src/fingers/match_formatter.cr
++++ b/src/fingers/match_formatter.cr
+@@ -1,4 +1,5 @@
+ require "./config"
++require "./display_width"
+ require "./types"
+
+ module Fingers
+@@ -48,27 +49,33 @@ module Fingers
+     end
+
+     private def format_offset(selected, hint, highlight)
+-      chopped_highlight = chop_highlight(hint, highlight)
+-
+-      hint_pair = (selected ? selected_hint_style : hint_style) + hint
++      right = hint_position == "right"
++      chopped_highlight, gap = chop_highlight(hint, highlight, right)
++      padding = " " * gap
++      hint_text = right ? padding + hint : hint + padding
++      hint_pair = (selected ? selected_hint_style : hint_style) + hint_text
+       highlight_pair = (selected ? selected_highlight_style : highlight_style) + chopped_highlight
+
+-      if hint_position == "right"
++      if right
+         reset_sequence + highlight_pair + reset_sequence + hint_pair + reset_sequence
+       else
+         reset_sequence + hint_pair + reset_sequence + highlight_pair + reset_sequence
+       end
+     end
+
+-    private def chop_highlight(hint, highlight)
+-      if hint_position == "right"
+-        highlight[0..-(hint.size + 1)] || ""
+-      else
+-        highlight[hint.size..-1] || ""
++    private def chop_highlight(hint, highlight, right)
++      clusters = highlight.graphemes
++      clusters.reverse! if right
++      needed = DisplayWidth.of(hint)
++      removed = 0
++      count = 0
++      clusters.each do |cluster|
++        break if removed >= needed
++        removed += DisplayWidth.of(cluster)
++        count += cluster.size
+       end
+-    rescue
+-      puts "failed for hint '#{hint}' and '#{highlight}'"
+-      ""
++      remainder = right ? highlight[0, highlight.size - count] : highlight[count..]
++      {remainder, Math.max(0, removed - needed)}
+     end
+   end
+ end
