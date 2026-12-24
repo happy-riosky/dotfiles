@@ -33,6 +33,8 @@ do
   vim.schedule(function() vim.o.clipboard = 'unnamedplus' end)
 
   vim.o.breakindent = true
+  vim.o.wrap = true
+  vim.o.linebreak = true
 
   vim.o.undofile = true
 
