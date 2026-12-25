@@ -20,7 +20,8 @@
     }
   },
   "plugins": [
-    "./tui-plugins/tinty-theme"
+    "./tui-plugins/tinty-theme",
+    "./tui-plugins/session-timeline"
   ],
   "diffs": {
     "wrap": "word"
