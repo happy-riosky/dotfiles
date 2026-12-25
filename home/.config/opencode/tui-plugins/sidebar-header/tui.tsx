@@ -6,9 +6,9 @@ const HEADER_ROWS = 2
 const MODES = ["auto", "always", "hidden"] as const
 type Mode = (typeof MODES)[number]
 const MODE_LABELS: Record<Mode, string> = {
-  auto: "header: auto",
-  always: "header: always",
-  hidden: "header: hide",
+  auto: "auto",
+  always: "always",
+  hidden: "hide",
 }
 
 export default Plugin.define({
@@ -24,7 +24,16 @@ export default Plugin.define({
       void setPrefs((draft) => {
         draft.mode = mode
       })
-      context.ui.toast.show({ message: MODE_LABELS[mode] })
+      context.ui.toast.show({ message: `header: ${MODE_LABELS[mode]}` })
+    }
+
+    async function chooseMode() {
+      const mode = await context.ui.dialog.select<Mode>({
+        title: "header",
+        current: prefs.mode,
+        options: MODES.map((mode) => ({ title: MODE_LABELS[mode], value: mode })),
+      })
+      if (mode) applyMode(mode)
     }
 
     context.keymap.layer(() => ({
@@ -37,13 +46,13 @@ export default Plugin.define({
           bind: "<leader>shift+h",
           run: () => applyMode(MODES[(MODES.indexOf(prefs.mode) + 1) % MODES.length]),
         },
-        ...MODES.map((mode) => ({
-          id: `sidebarHeader.mode.${mode}`,
-          title: MODE_LABELS[mode],
+        {
+          id: "sidebarHeader.mode",
+          title: "header",
           group: "Appearance",
-          palette: true as const,
-          run: () => applyMode(mode),
-        })),
+          palette: true,
+          run: chooseMode,
+        },
       ],
     }))
 
