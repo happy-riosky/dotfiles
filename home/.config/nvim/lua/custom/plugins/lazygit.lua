@@ -20,6 +20,7 @@ vim.api.nvim_create_user_command('LazyGit', function(opts)
     return
   end
 
+  local cwd = vim.w.lazygit_cwd or vim.fs.root(0, '.git') or vim.uv.cwd()
   local buf = vim.api.nvim_create_buf(false, true)
   local width = math.floor(vim.o.columns * 0.9)
   local height = math.floor(vim.o.lines * 0.9)
@@ -52,7 +53,7 @@ vim.api.nvim_create_user_command('LazyGit', function(opts)
   if args ~= '' then
     vim.list_extend(cmd, vim.split(args, '%s+'))
   end
-  local job = { cwd = vim.fs.root(0, '.git') or vim.uv.cwd() }
+  local job = { cwd = cwd }
   local config_dir = vim.env.XDG_CONFIG_HOME or (vim.env.HOME .. '/.config')
   local base_config = vim.env.LG_CONFIG_FILE or (config_dir .. '/lazygit/config.yml')
   -- 主题 overlay 优先用运行时生成的 tinty.yml（scripts/tinty/generate

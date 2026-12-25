@@ -6,6 +6,8 @@ local sessions = {
   { id = 'ses_missing', title = 'Missing directory', time = { updated = 1 } },
 }
 local terminals, warnings = {}, {}
+local lazygit_cwd
+vim.api.nvim_create_user_command('LazyGit', function() lazygit_cwd = vim.w.lazygit_cwd end, {})
 local deletions = {}
 local fail_terminal = false
 local fail_delete = false
@@ -87,6 +89,9 @@ press 'n'
 assert(#terminals == 4 and #warnings == 2 and vim.api.nvim_get_current_win() == sidebar)
 fail_terminal = false
 press 'zo'
+select_line 'Other session'
+press '<leader>gg'
+assert(lazygit_cwd == other_dir, 'lazygit must open in the selected session directory')
 select_line 'Initial session'
 press '<CR>'
 assert(#terminals == 4 and vim.api.nvim_win_get_buf(main) == initial_terminal)

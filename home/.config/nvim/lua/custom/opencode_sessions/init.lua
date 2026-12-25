@@ -1024,6 +1024,19 @@ local function yank_current_dir()
   if row then yank_text(row.dir, 'directory') end
 end
 
+local function open_lazygit_current()
+  local row = current_row()
+  local dir = row and row.dir
+  if not dir or dir == '' or vim.fn.isdirectory(dir) ~= 1 then
+    notify('No valid directory for selected item', vim.log.levels.WARN)
+    return
+  end
+  vim.w.lazygit_cwd = dir
+  local ok, err = pcall(vim.cmd, 'LazyGit')
+  vim.w.lazygit_cwd = nil
+  if not ok then notify('Cannot open lazygit: ' .. tostring(err), vim.log.levels.ERROR) end
+end
+
 local function move(delta)
   local count = #state.rows
   if count == 0 then return end
@@ -1166,6 +1179,7 @@ local help_lines = {
   '   s / S              Cycle sort field / reverse direction',
   '   r / <leader>r      Refresh now',
   '   <leader>R          Restart workspace',
+  '   <leader>gg         Open lazygit in selected directory',
   '   y / Y              Copy session id / directory',
   '   < / >              Narrow / widen sidebar',
   '   q                  Leave workspace',
@@ -1595,6 +1609,7 @@ local function setup_sidebar_keymaps(buf)
   map('zc', function() close_fold_current() end, 'Close group fold')
   map('zM', function() fold_all() end, 'Fold all groups')
   map('zR', function() unfold_all() end, 'Unfold all groups')
+  map('<leader>gg', open_lazygit_current, 'Open lazygit in selected directory')
   map('y', function() yank_current() end, 'Copy session id or directory')
   map('Y', function() yank_current_dir() end, 'Copy directory')
   map('?', function() show_help() end, 'Show help')
