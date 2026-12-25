@@ -19,6 +19,8 @@ local config = vim.deepcopy(defaults)
 
 local ns = vim.api.nvim_create_namespace('opencode-sessions')
 
+local function notify(msg, level) vim.notify(msg, level or vim.log.levels.INFO) end
+
 local state = {
   initialized = false,
   width = defaults.width,
@@ -33,6 +35,9 @@ local state = {
   query = '',
   current_id = nil,
   active = {},
+  jobs = {},
+  job_parent = {},
+  asks = {},
   term_buf = nil,
   term_exited = false,
   error = nil,
@@ -48,9 +53,38 @@ local state = {
   search = nil,
   help = nil,
   service = nil,
+  pinned = {},
 }
 
-local function notify(msg, level) vim.notify(msg, level or vim.log.levels.INFO) end
+local function pins_path()
+  return vim.fn.stdpath('state') .. '/opencode-sessions-pins.json'
+end
+
+local function load_pins()
+  local file = io.open(pins_path(), 'r')
+  if not file then return end
+  local content = file:read '*a'
+  file:close()
+  local ok, data = pcall(vim.json.decode, content)
+  if not ok or type(data) ~= 'table' then return end
+  for _, id in ipairs(data) do
+    if type(id) == 'string' then state.pinned[id] = true end
+  end
+end
+
+local function save_pins()
+  local ids = {}
+  for id in pairs(state.pinned) do
+    table.insert(ids, id)
+  end
+  table.sort(ids)
+  local path = pins_path()
+  local ok, err = pcall(function()
+    vim.fn.mkdir(vim.fn.fnamemodify(path, ':h'), 'p')
+    vim.fn.writefile({ vim.json.encode(ids) }, path)
+  end)
+  if not ok then notify(('Cannot save pins: %s'):format(err), vim.log.levels.ERROR) end
+end
 
 local function opencode_exe() return vim.fn.exepath 'opencode' end
 
@@ -138,14 +172,100 @@ local function fetch_active()
   return active
 end
 
-local function active_equal(a, b)
-  for k, v in pairs(a) do
-    if b[k] ~= v then return false end
+local function fetch_jobs()
+  local data = request('/api/experimental/job', { status = 'running' }, 3)
+  if not data then return nil end
+
+  local jobs, parents, shell_ids = {}, {}, {}
+  for _, job in ipairs(data.data or {}) do
+    if type(job) == 'table' and job.status == 'running' and job.sessionID then
+      local id = job.sessionID
+      local entry = jobs[id] or { shells = 0, subagents = 0 }
+      if job.kind == 'shell' then
+        entry.shells = entry.shells + 1
+        jobs[id] = entry
+        shell_ids[id] = true
+      elseif job.kind == 'subagent' then
+        entry.subagents = entry.subagents + 1
+        jobs[id] = entry
+        local child = job.childSessionID or job.id
+        if child and child ~= id then parents[child] = id end
+      end
+    end
   end
-  for k, v in pairs(b) do
-    if a[k] ~= v then return false end
+
+  -- /api/experimental/job is global and can include shells outside a session's current
+  -- location; the TUI counts shells from /api/shell for the session location.
+  local session_dirs, dirs = {}, {}
+  for _, session in ipairs(state.sessions) do
+    if session.id and shell_ids[session.id] then
+      local dir = (session.location and session.location.directory) or ''
+      if dir ~= '' then
+        session_dirs[session.id] = dir
+        dirs[dir] = true
+      end
+    end
   end
-  return true
+  local counts = {}
+  for dir in pairs(dirs) do
+    local shells = request('/api/shell', { ['location[directory]'] = dir }, 3)
+    if shells then
+      local n = {}
+      for _, shell in ipairs(shells.data or {}) do
+        if type(shell) == 'table' and shell.status == 'running' then
+          local sid = shell.metadata and shell.metadata.sessionID
+          if sid then n[sid] = (n[sid] or 0) + 1 end
+        end
+      end
+      counts[dir] = n
+    end
+  end
+  for sid in pairs(shell_ids) do
+    local dir = session_dirs[sid]
+    local n = dir and counts[dir]
+    if n then
+      local entry = jobs[sid]
+      entry.shells = n[sid] or 0
+      if entry.shells == 0 and entry.subagents == 0 then jobs[sid] = nil end
+    end
+  end
+  return jobs, parents
+end
+
+local function fetch_asks(active, job_parent)
+  local top = {}
+  for _, session in ipairs(state.sessions) do
+    top[session.id] = true
+  end
+
+  local targets = {}
+  for id in pairs(active) do
+    local target, seen = id, {}
+    while not top[target] and job_parent[target] and not seen[target] do
+      seen[target] = true
+      target = job_parent[target]
+    end
+    if top[target] then targets[id] = target end
+  end
+
+  local asks = {}
+  for source, target in pairs(targets) do
+    local permission = request('/api/session/' .. source .. '/permission', nil, 3)
+    local form = request('/api/session/' .. source .. '/form', nil, 3)
+    if not permission and not form then
+      if not asks[target] and state.asks[target] then asks[target] = state.asks[target] end
+    else
+      local entry = asks[target] or { permissions = 0, questions = 0 }
+      if permission and type(permission.data) == 'table' then
+        entry.permissions = entry.permissions + #permission.data
+      end
+      if form and type(form.data) == 'table' then
+        entry.questions = entry.questions + #form.data
+      end
+      if entry.permissions > 0 or entry.questions > 0 then asks[target] = entry end
+    end
+  end
+  return asks
 end
 
 local function parse_query(q)
@@ -248,19 +368,71 @@ local function session_dir(session)
 end
 
 local function session_status(session)
+  local ask = state.asks[session.id]
+  if ask and ask.permissions > 0 then return 'permission' end
+  if ask and ask.questions > 0 then return 'question' end
   if state.active[session.id] then return 'running' end
+  local job = state.jobs[session.id]
+  if job and job.subagents > 0 then return 'subagent' end
+  if job and job.shells > 0 then return 'shell' end
+  if session.outcome == 'failed' then return 'failed' end
   if session.outcome == 'succeeded' then return 'succeeded' end
   if session.outcome == 'interrupted' then return 'interrupted' end
   return 'idle'
 end
 
-local icons = { running = '●', succeeded = '✓', interrupted = '■', idle = '○' }
+local function status_icon(status, session)
+  local job = state.jobs[session.id]
+  if status == 'subagent' then
+    local count = job and job.subagents or 1
+    return count > 1 and ('↳' .. count) or '↳'
+  elseif status == 'shell' then
+    local count = job and job.shells or 1
+    return count > 1 and ('$' .. count) or '$'
+  end
+end
+
+local icons = {
+  permission = '!',
+  question = '?',
+  running = '●',
+  subagent = '↳',
+  shell = '$',
+  failed = '✗',
+  succeeded = '✓',
+  interrupted = '■',
+  idle = '○',
+}
 local icon_hl = {
+  permission = 'OcSessionsPermission',
+  question = 'OcSessionsQuestion',
   running = 'OcSessionsRunning',
+  subagent = 'OcSessionsSubagent',
+  shell = 'OcSessionsShell',
+  failed = 'OcSessionsFailed',
   succeeded = 'OcSessionsSuccess',
   interrupted = 'OcSessionsInterrupted',
   idle = 'OcSessionsIdle',
 }
+
+local function session_badges(session, status)
+  local job = state.jobs[session.id]
+  if not job then return {} end
+  local badges = {}
+  if job.shells > 0 and status ~= 'shell' then
+    badges[#badges + 1] = {
+      text = job.shells > 1 and ('$' .. job.shells) or '$',
+      group = 'OcSessionsShell',
+    }
+  end
+  if job.subagents > 0 and status ~= 'subagent' then
+    badges[#badges + 1] = {
+      text = job.subagents > 1 and ('↳' .. job.subagents) or '↳',
+      group = 'OcSessionsSubagent',
+    }
+  end
+  return badges
+end
 
 local sort_keys = { 'updated', 'created', 'title', 'directory', 'status' }
 local sort_labels = {
@@ -277,12 +449,20 @@ local function session_time(session, field)
   return tonumber(time[field]) or 0
 end
 
+local status_order = {
+  permission = 0,
+  question = 1,
+  running = 2,
+  subagent = 3,
+  shell = 4,
+  failed = 5,
+  interrupted = 6,
+  succeeded = 7,
+  idle = 8,
+}
+
 local function status_rank(session)
-  local status = session_status(session)
-  if status == 'running' then return 0 end
-  if status == 'interrupted' then return 1 end
-  if status == 'succeeded' then return 2 end
-  return 3
+  return status_order[session_status(session)] or 9
 end
 
 local function compare_values(a, b)
@@ -292,6 +472,9 @@ local function compare_values(a, b)
 end
 
 local function compare_sessions(a, b)
+  local pa, pb = state.pinned[a.id] == true, state.pinned[b.id] == true
+  if pa ~= pb then return pa end
+
   local key = state.sort_by
   local c = 0
   if key == 'updated' or key == 'created' then
@@ -365,10 +548,16 @@ local function define_highlights()
     OcSessionsGroup = { link = 'Type', default = true },
     OcSessionsCurrent = { link = 'Visual', default = true },
     OcSessionsCurrentMarker = { link = 'Title', default = true },
+    OcSessionsPinned = { link = 'Special', default = true },
     OcSessionsDir = { link = 'Comment', default = true },
     OcSessionsHelpSection = { link = 'Title', default = true },
     OcSessionsHelpKey = { link = 'Special', default = true },
     OcSessionsRunning = { link = 'DiagnosticInfo', default = true },
+    OcSessionsShell = { link = 'DiagnosticHint', default = true },
+    OcSessionsSubagent = { link = 'Special', default = true },
+    OcSessionsPermission = { link = 'DiagnosticError', default = true },
+    OcSessionsQuestion = { link = 'DiagnosticWarn', default = true },
+    OcSessionsFailed = { link = 'DiagnosticError', default = true },
     OcSessionsSuccess = { link = 'DiagnosticOk', default = true },
     OcSessionsInterrupted = { link = 'DiagnosticWarn', default = true },
     OcSessionsIdle = { link = 'Comment', default = true },
@@ -421,12 +610,26 @@ local function render()
     local function add_session(session, row_index, show_dir)
       local status = session_status(session)
       local current = session.id == state.current_id
+      local pinned = state.pinned[session.id] == true
       local marker = current and '▸ ' or '  '
+      local pin_marker = pinned and '⚑ ' or '  '
       local title = tostring(session.title or ''):gsub('%s+', ' ')
       if title == '' then title = '(untitled)' end
-      local icon = icons[status] or icons.idle
+      local icon = status_icon(status, session) or icons[status] or icons.idle
+      local badges = session_badges(session, status)
+      local prefix = marker .. pin_marker .. icon .. ' '
+      local badge_col, badge_marks = #prefix, {}
+      for _, badge in ipairs(badges) do
+        badge_marks[#badge_marks + 1] = {
+          col = badge_col,
+          end_col = badge_col + #badge.text,
+          group = badge.group,
+        }
+        prefix = prefix .. badge.text .. ' '
+        badge_col = badge_col + #badge.text + 1
+      end
 
-      table.insert(lines, marker .. icon .. ' ' .. truncate(title, math.max(1, width - 4)))
+      table.insert(lines, prefix .. truncate(title, math.max(1, width - vim.fn.strdisplaywidth(prefix))))
       state.row_lines[row_index] = #lines
       local row = #lines - 1
       if current then
@@ -439,16 +642,35 @@ local function render()
           priority = 250,
         }
       end
+      if pinned then
+        marks[#marks + 1] = {
+          row = row,
+          col = #marker,
+          end_col = #marker + #'⚑',
+          group = 'OcSessionsPinned',
+          priority = 300,
+        }
+      end
+      local icon_col = #marker + #pin_marker
       marks[#marks + 1] = {
         row = row,
-        col = #marker,
-        end_col = #marker + #icon,
+        col = icon_col,
+        end_col = icon_col + #icon,
         group = icon_hl[status] or 'OcSessionsIdle',
         priority = 300,
       }
+      for _, badge in ipairs(badge_marks) do
+        marks[#marks + 1] = {
+          row = row,
+          col = badge.col,
+          end_col = badge.end_col,
+          group = badge.group,
+          priority = 300,
+        }
+      end
 
       if show_dir then
-        local dir_line = '    ' .. tail_truncate(display_dir(session_dir(session)), math.max(1, width - 5))
+        local dir_line = '      ' .. tail_truncate(display_dir(session_dir(session)), math.max(1, width - 7))
         table.insert(lines, truncate(dir_line, width))
         marks[#marks + 1] = { row = #lines - 1, group = 'OcSessionsDir' }
       end
@@ -727,6 +949,20 @@ local function filter_current_dir()
   apply_filter(false)
 end
 
+local function toggle_pin_current()
+  local row = current_row()
+  if not row or row.kind ~= 'session' then
+    notify('Select a session to pin', vim.log.levels.WARN)
+    return
+  end
+  local id = row.session.id
+  local pinned = not state.pinned[id]
+  state.pinned[id] = pinned and true or nil
+  save_pins()
+  apply_filter(true)
+  notify(pinned and 'Pin session' or 'Unpin session')
+end
+
 local function yank_text(text, label)
   if not text or text == '' then return end
   local ok = pcall(vim.fn.setreg, '+', text)
@@ -874,13 +1110,21 @@ local help_lines = {
   '   za / zo / zc       Toggle / open / close group fold',
   '   zM / zR            Fold / unfold all groups',
   '   t                  Toggle group by directory',
+  '   p                  Pin / unpin session',
+  '',
+  ' Status icons',
+  '   ! / ?              Permission / question pending',
+  '   ●                  Running',
+  '   ↳N / $N            Subagent / shell running',
+  '   ✗ / ■ / ✓ / ○      Failed / interrupted / succeeded / idle',
   '',
   ' Search, sort & misc',
   '   /                  Filter title / dir / id (dir:...)',
   '   f                  Filter by current directory',
   '   Esc                Cancel search / clear filter',
   '   s / S              Cycle sort field / reverse direction',
-  '   r / <leader>R      Refresh now',
+  '   r / <leader>r      Refresh now',
+  '   <leader>R          Restart workspace',
   '   y / Y              Copy session id / directory',
   '   < / >              Narrow / widen sidebar',
   '   q                  Leave workspace',
@@ -955,6 +1199,7 @@ local function show_help()
 end
 
 local manual_refresh
+local restart_workspace
 
 local function start_terminal(session)
   local exe = opencode_exe()
@@ -987,7 +1232,7 @@ local function start_terminal(session)
     end,
   })
   vim.keymap.set('n', '<leader>r', function() manual_refresh() end, { buffer = buf, silent = true, desc = 'Refresh sessions' })
-  vim.keymap.set('n', '<leader>R', function() manual_refresh() end, { buffer = buf, silent = true, desc = 'Refresh sessions' })
+  vim.keymap.set('n', '<leader>R', function() restart_workspace() end, { buffer = buf, silent = true, desc = 'Restart workspace' })
   local chan = vim.bo[buf].channel
   local function send(bytes)
     if state.term_buf ~= buf or state.term_exited then return end
@@ -1081,12 +1326,24 @@ local function activate_highlighted(enter_input)
   activate(row.session, enter_input)
 end
 
-local function refresh_active(force)
+local function refresh_status(force)
   if not workspace_valid() then return end
   local active = fetch_active()
   if not active then return end
-  if force or not active_equal(state.active, active) then
+  local jobs, parents = fetch_jobs()
+  if not jobs then
+    jobs, parents = state.jobs, state.job_parent
+  end
+  local asks = fetch_asks(active, parents)
+  if force
+    or not vim.deep_equal(state.active, active)
+    or not vim.deep_equal(state.jobs, jobs)
+    or not vim.deep_equal(state.asks, asks)
+  then
     state.active = active
+    state.jobs = jobs
+    state.job_parent = parents
+    state.asks = asks
     if state.sort_by == 'status' then
       apply_filter(true)
     else
@@ -1120,7 +1377,7 @@ end
 
 manual_refresh = function()
   refresh_sessions(true)
-  refresh_active(true)
+  refresh_status(true)
   if state.error then
     notify(('Refresh failed: %s'):format(state.error), vim.log.levels.ERROR)
   else
@@ -1151,11 +1408,11 @@ local function start_timer()
         return
       end
       state.ticks = state.ticks + 1
-      if state.ticks % 5 == 0 then
+      if state.ticks % 15 == 0 then
         refresh_sessions(false)
-        refresh_active(false)
-      else
-        refresh_active(false)
+        refresh_status(false)
+      elseif state.ticks % 5 == 0 then
+        refresh_status(false)
       end
     end)
   )
@@ -1201,8 +1458,9 @@ local function setup_sidebar_keymaps(buf)
   end, 'Cancel search / clear filter')
   map('r', function() manual_refresh() end, 'Refresh sessions')
   map('<leader>r', function() manual_refresh() end, 'Refresh sessions')
-  map('<leader>R', function() manual_refresh() end, 'Refresh sessions')
+  map('<leader>R', function() restart_workspace() end, 'Restart workspace')
   map('t', function() toggle_grouping() end, 'Toggle group by directory')
+  map('p', function() toggle_pin_current() end, 'Pin or unpin session')
   map('s', function() cycle_sort() end, 'Cycle sort field')
   map('S', function() reverse_sort() end, 'Reverse sort direction')
   map('za', function() toggle_fold_current() end, 'Toggle group fold')
@@ -1242,14 +1500,49 @@ local function cleanup_workspace()
   state.idx = 0
   state.query = ''
   state.active = {}
+  state.jobs = {}
+  state.job_parent = {}
+  state.asks = {}
   state.error = nil
   state.last_lines = nil
   state.ticks = 0
 end
 
+restart_workspace = function()
+  if not workspace_valid() then
+    M.open()
+    return
+  end
+  local saved_return_tab = state.return_tab
+  local tab = state.tabpage
+  stop_timer()
+  close_search(false)
+  close_help(false)
+  if vim.api.nvim_get_current_tabpage() ~= tab then vim.api.nvim_set_current_tabpage(tab) end
+  local wins = vim.api.nvim_tabpage_list_wins(tab)
+  local keep = state.main_win
+  if not (keep and vim.api.nvim_win_is_valid(keep)) then keep = wins[1] end
+  for _, win in ipairs(wins) do
+    if win ~= keep and vim.api.nvim_win_is_valid(win) then pcall(vim.api.nvim_win_close, win, true) end
+  end
+  if state.term_buf and vim.api.nvim_buf_is_valid(state.term_buf) then
+    pcall(vim.api.nvim_buf_delete, state.term_buf, { force = true })
+  end
+  if keep and vim.api.nvim_win_is_valid(keep) then
+    vim.api.nvim_set_current_win(keep)
+    vim.cmd 'enew'
+  end
+  cleanup_workspace()
+  M.open()
+  if saved_return_tab and vim.api.nvim_tabpage_is_valid(saved_return_tab) and saved_return_tab ~= state.tabpage then
+    state.return_tab = saved_return_tab
+  end
+end
+
 local function ensure_init()
   if state.initialized then return end
   state.initialized = true
+  load_pins()
   define_highlights()
 
   local group = vim.api.nvim_create_augroup('opencode-sessions', { clear = true })
@@ -1333,6 +1626,9 @@ function M.open()
   state.term_buf = nil
   state.term_exited = false
   state.active = {}
+  state.jobs = {}
+  state.job_parent = {}
+  state.asks = {}
   state.error = nil
   state.last_lines = nil
 
@@ -1362,9 +1658,14 @@ function M.open()
   setup_sidebar_keymaps(sbuf)
   render()
   refresh_sessions(true)
-  refresh_active(true)
+  refresh_status(true)
   start_timer()
   if state.sidebar_win and vim.api.nvim_win_is_valid(state.sidebar_win) then vim.api.nvim_set_current_win(state.sidebar_win) end
+end
+
+function M.restart()
+  ensure_init()
+  restart_workspace()
 end
 
 function M.toggle()
