@@ -6,4 +6,16 @@ local sessions = require 'custom.opencode_sessions'
 
 sessions.setup {}
 
-vim.keymap.set('n', '<leader>ts', function() sessions.toggle() end, { desc = '[T]oggle OpenCode [S]essions', silent = true })
+vim.keymap.set('n', '<leader>ts', function() require('custom.opencode_sessions').toggle() end, { desc = '[T]oggle OpenCode [S]essions', silent = true })
+
+local function restart()
+  local current = require 'custom.opencode_sessions'
+  if current.active() then
+    current.restart()
+  else
+    vim.cmd 'restart'
+  end
+end
+for _, lhs in ipairs { '<leader>R', '<leader><S-R>' } do
+  vim.keymap.set('n', lhs, restart, { desc = '[R]estart workspace / Neovim', silent = true })
+end

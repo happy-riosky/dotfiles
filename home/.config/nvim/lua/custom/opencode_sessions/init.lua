@@ -34,12 +34,13 @@ local state = {
   idx = 0,
   query = '',
   current_id = nil,
+  pending_delete = nil,
   active = {},
   jobs = {},
   job_parent = {},
   asks = {},
-  term_buf = nil,
-  term_exited = false,
+  terminal = nil,
+  terminals = {},
   error = nil,
   last_lines = nil,
   rows = {},
@@ -111,16 +112,19 @@ local function ensure_service(force)
   return state.service
 end
 
-local function request(path, query, timeout)
+local function request(path, query, timeout, method)
   local curl = vim.fn.exepath 'curl'
   if curl == '' then return nil, 'curl executable not found' end
 
   local last_err
-  for attempt = 1, 2 do
+  for attempt = 1, method == 'DELETE' and 1 or 2 do
     local service, err = ensure_service(attempt == 2)
     if not service then return nil, err end
 
     local args = { curl, '-sS', '--max-time', tostring(timeout or 5), '-H', 'Authorization: ' .. service.auth }
+    if method == 'DELETE' then
+      vim.list_extend(args, { '-X', method, '-o', '/dev/null', '-w', '%{http_code}' })
+    end
     if query and next(query) then
       table.insert(args, '-G')
       for k, v in pairs(query) do
@@ -131,6 +135,10 @@ local function request(path, query, timeout)
 
     local res = vim.system(args, { text = true }):wait()
     if res.code == 0 then
+      if method == 'DELETE' then
+        if res.stdout == '204' then return true end
+        return nil, 'HTTP ' .. vim.trim(res.stdout or '')
+      end
       local ok, data = pcall(vim.json.decode, res.stdout or '')
       if ok and type(data) == 'table' then return data end
       last_err = 'invalid response from opencode service'
@@ -567,6 +575,19 @@ local function define_highlights()
   for name, hl in pairs(groups) do
     vim.api.nvim_set_hl(0, name, hl)
   end
+  local red = vim.api.nvim_get_hl(0, { name = 'tinted_gui08' }).fg
+  if red then
+    vim.api.nvim_set_hl(0, 'OcSessionsDeletePrompt', {
+      fg = vim.api.nvim_get_hl(0, { name = 'tinted_gui00' }).fg,
+      bg = red,
+    })
+  else
+    red = vim.api.nvim_get_hl(0, { name = 'DiagnosticError' }).fg
+    vim.api.nvim_set_hl(0, 'OcSessionsDeletePrompt', {
+      fg = vim.api.nvim_get_hl(0, { name = 'Normal' }).bg or 'NONE',
+      bg = red,
+    })
+  end
 end
 
 local function workspace_valid()
@@ -580,8 +601,15 @@ local function workspace_valid()
     and vim.api.nvim_win_is_valid(state.main_win)
 end
 
+local function sync_pending_delete()
+  if not state.pending_delete then return end
+  local row = state.rows[state.idx]
+  if not row or row.kind ~= 'session' or row.session.id ~= state.pending_delete then state.pending_delete = nil end
+end
+
 local function render()
   if not workspace_valid() then return end
+  sync_pending_delete()
   local win, buf = state.sidebar_win, state.sidebar_buf
   local width = math.max(10, vim.api.nvim_win_get_width(win))
   local lines, marks = {}, {}
@@ -629,44 +657,50 @@ local function render()
         badge_col = badge_col + #badge.text + 1
       end
 
-      table.insert(lines, prefix .. truncate(title, math.max(1, width - vim.fn.strdisplaywidth(prefix))))
-      state.row_lines[row_index] = #lines
-      local row = #lines - 1
-      if current then
-        marks[#marks + 1] = { row = row, group = 'OcSessionsCurrent' }
+      if state.pending_delete == session.id then
+        table.insert(lines, truncate('      Press d again to confirm', width))
+        state.row_lines[row_index] = #lines
+        marks[#marks + 1] = { row = #lines - 1, group = 'OcSessionsDeletePrompt' }
+      else
+        table.insert(lines, prefix .. truncate(title, math.max(1, width - vim.fn.strdisplaywidth(prefix))))
+        state.row_lines[row_index] = #lines
+        local row = #lines - 1
+        if current then
+          marks[#marks + 1] = { row = row, group = 'OcSessionsCurrent' }
+          marks[#marks + 1] = {
+            row = row,
+            col = 0,
+            end_col = #'▸',
+            group = 'OcSessionsCurrentMarker',
+            priority = 250,
+          }
+        end
+        if pinned then
+          marks[#marks + 1] = {
+            row = row,
+            col = #marker,
+            end_col = #marker + #'⚑',
+            group = 'OcSessionsPinned',
+            priority = 300,
+          }
+        end
+        local icon_col = #marker + #pin_marker
         marks[#marks + 1] = {
           row = row,
-          col = 0,
-          end_col = #'▸',
-          group = 'OcSessionsCurrentMarker',
-          priority = 250,
-        }
-      end
-      if pinned then
-        marks[#marks + 1] = {
-          row = row,
-          col = #marker,
-          end_col = #marker + #'⚑',
-          group = 'OcSessionsPinned',
+          col = icon_col,
+          end_col = icon_col + #icon,
+          group = icon_hl[status] or 'OcSessionsIdle',
           priority = 300,
         }
-      end
-      local icon_col = #marker + #pin_marker
-      marks[#marks + 1] = {
-        row = row,
-        col = icon_col,
-        end_col = icon_col + #icon,
-        group = icon_hl[status] or 'OcSessionsIdle',
-        priority = 300,
-      }
-      for _, badge in ipairs(badge_marks) do
-        marks[#marks + 1] = {
-          row = row,
-          col = badge.col,
-          end_col = badge.end_col,
-          group = badge.group,
-          priority = 300,
-        }
+        for _, badge in ipairs(badge_marks) do
+          marks[#marks + 1] = {
+            row = row,
+            col = badge.col,
+            end_col = badge.end_col,
+            group = badge.group,
+            priority = 300,
+          }
+        end
       end
 
       if show_dir then
@@ -753,7 +787,12 @@ local function sync_index_from_cursor()
       best_idx, best_line = i, row_line
     end
   end
-  if best_idx and best_idx ~= state.idx then state.idx = best_idx end
+  if best_idx and best_idx ~= state.idx then
+    state.idx = best_idx
+    sync_pending_delete()
+  elseif not best_idx then
+    state.pending_delete = nil
+  end
 end
 
 local function current_row()
@@ -1107,6 +1146,8 @@ local help_lines = {
   ' Sessions & groups',
   '   Enter              Toggle group / switch session',
   '   i                  Focus selected session input',
+  '   n                  Open start screen in selected directory',
+  '   dd                 Delete selected session (Esc cancels)',
   '   za / zo / zc       Toggle / open / close group fold',
   '   zM / zR            Fold / unfold all groups',
   '   t                  Toggle group by directory',
@@ -1121,7 +1162,7 @@ local help_lines = {
   ' Search, sort & misc',
   '   /                  Filter title / dir / id (dir:...)',
   '   f                  Filter by current directory',
-  '   Esc                Cancel search / clear filter',
+  '   Esc                Cancel search / delete / clear filter',
   '   s / S              Cycle sort field / reverse direction',
   '   r / <leader>r      Refresh now',
   '   <leader>R          Restart workspace',
@@ -1201,14 +1242,13 @@ end
 local manual_refresh
 local restart_workspace
 
-local function start_terminal(session)
+local function start_terminal(dir, session_id)
   local exe = opencode_exe()
   if exe == '' then
     notify('opencode executable not found', vim.log.levels.ERROR)
     return false
   end
 
-  local dir = session.location and session.location.directory
   -- 空 Lua 表传给 termopen 会被当成列表而不是字典，因此始终设置 cwd。
   local cwd = (dir and dir ~= '' and vim.fn.isdirectory(dir) == 1) and dir or vim.fn.getcwd()
   local opts = {
@@ -1217,29 +1257,38 @@ local function start_terminal(session)
     env = { OPENTUI_FORCE_UNICODE = '1' },
   }
 
+  local args = { exe }
+  if session_id then vim.list_extend(args, { '--session', session_id }) end
   local buf = vim.api.nvim_create_buf(true, false)
-  local ok, job = pcall(vim.api.nvim_buf_call, buf, function() return vim.fn.termopen({ exe, '--session', session.id }, opts) end)
+  local ok, job = pcall(vim.api.nvim_buf_call, buf, function() return vim.fn.termopen(args, opts) end)
   if not ok or not job or job <= 0 then
     pcall(vim.api.nvim_buf_delete, buf, { force = true })
     notify('failed to start opencode terminal: ' .. tostring(job), vim.log.levels.ERROR)
     return false
   end
 
-  vim.bo[buf].bufhidden = 'wipe'
-  state.term_buf = buf
-  state.term_exited = false
+  -- Keep the TUI process alive while hidden so it retains unsent input.
+  vim.bo[buf].bufhidden = session_id and 'hide' or 'wipe'
+  local terminal = { buf = buf, exited = false }
   vim.api.nvim_create_autocmd('TermClose', {
     buffer = buf,
     once = true,
-    callback = function()
-      if state.term_buf == buf then state.term_exited = true end
-    end,
+    callback = function() terminal.exited = true end,
   })
   vim.keymap.set('n', '<leader>r', function() manual_refresh() end, { buffer = buf, silent = true, desc = 'Refresh sessions' })
-  vim.keymap.set('n', '<leader>R', function() restart_workspace() end, { buffer = buf, silent = true, desc = 'Restart workspace' })
+  -- 终端输入模式也会拦截 <leader>R，否则按键会被 OpenCode TUI 当成文本输入。
+  -- 部分终端（如 kitty）会把 Shift+r 报成独立的 <S-R>，两种写法都要映射。
+  for _, lhs in ipairs { '<leader>R', '<leader><S-R>' } do
+    vim.keymap.set({ 'n', 't' }, lhs, function() restart_workspace() end, {
+      buffer = buf,
+      silent = true,
+      nowait = true,
+      desc = 'Restart workspace',
+    })
+  end
   local chan = vim.bo[buf].channel
   local function send(bytes)
-    if state.term_buf ~= buf or state.term_exited then return end
+    if state.terminal ~= terminal or terminal.exited then return end
     pcall(vim.api.nvim_chan_send, chan, bytes)
   end
   -- 全局 <Esc><Esc> 会等待 timeoutlen 并吞掉单次 Esc；OpenCode 需要单按 Esc 立即中断。
@@ -1256,8 +1305,7 @@ local function start_terminal(session)
     silent = true,
     desc = 'Insert newline in opencode',
   })
-  vim.api.nvim_win_set_buf(state.main_win, buf)
-  return true
+  return terminal
 end
 
 local function focus_input()
@@ -1266,18 +1314,86 @@ local function focus_input()
   vim.cmd 'startinsert'
 end
 
+local function terminal_running(terminal)
+  return terminal and vim.api.nvim_buf_is_valid(terminal.buf) and not terminal.exited
+end
+
+local function close_terminal(terminal)
+  if terminal and vim.api.nvim_buf_is_valid(terminal.buf) then
+    pcall(vim.api.nvim_buf_delete, terminal.buf, { force = true })
+  end
+end
+
+local function show_terminal(terminal, session_id)
+  state.terminal = terminal
+  state.current_id = session_id
+  vim.api.nvim_win_set_buf(state.main_win, terminal.buf)
+  render()
+end
+
 local function activate(session, enter_input)
   if not session or not workspace_valid() then return end
-  local reuse = state.current_id == session.id
-    and state.term_buf
-    and vim.api.nvim_buf_is_valid(state.term_buf)
-    and not state.term_exited
-  if not reuse then
-    if not start_terminal(session) then return end
-    state.current_id = session.id
+  local terminal = state.terminals[session.id]
+  if not terminal_running(terminal) then
+    local replacement = start_terminal(session_dir(session), session.id)
+    if not replacement then return end
+    state.terminals[session.id] = replacement
+    show_terminal(replacement, session.id)
+    close_terminal(terminal)
+  else
+    show_terminal(terminal, session.id)
   end
-  render()
   if enter_input then focus_input() end
+end
+
+local function open_start_screen()
+  local row = current_row()
+  local dir = row and row.dir
+  if not dir or dir == '' or vim.fn.isdirectory(dir) ~= 1 then
+    notify('No valid directory for selected item', vim.log.levels.WARN)
+    return
+  end
+  local terminal = start_terminal(dir)
+  if not terminal then return end
+  show_terminal(terminal)
+  focus_input()
+end
+
+local function delete_selected_session()
+  local row = current_row()
+  if not row or row.kind ~= 'session' then
+    state.pending_delete = nil
+    return
+  end
+
+  local id = row.session.id
+  if state.pending_delete ~= id then
+    state.pending_delete = id
+    render()
+    return
+  end
+
+  state.pending_delete = nil
+  local ok, err = request('/api/session/' .. vim.uri_encode(id), nil, 8, 'DELETE')
+  if not ok then
+    notify('Cannot delete session: ' .. err, vim.log.levels.ERROR)
+    render()
+    return
+  end
+
+  if state.current_id == id then
+    state.current_id = nil
+    state.terminal = nil
+    vim.api.nvim_win_set_buf(state.main_win, vim.api.nvim_create_buf(false, true))
+  end
+  close_terminal(state.terminals[id])
+  state.terminals[id] = nil
+  if state.pinned[id] then
+    state.pinned[id] = nil
+    save_pins()
+  end
+  state.sessions = vim.tbl_filter(function(session) return session.id ~= id end, state.sessions)
+  apply_filter(true)
 end
 
 local function activate_highlighted(enter_input)
@@ -1368,7 +1484,7 @@ local function refresh_sessions(auto_activate)
   state.error = nil
   state.sessions = sessions
   apply_filter(true)
-  if auto_activate and not state.current_id and #state.filtered > 0 then
+  if auto_activate and not state.current_id and not terminal_running(state.terminal) and #state.filtered > 0 then
     for i, row in ipairs(state.rows) do
       if row.kind == 'session' then
         state.idx = i
@@ -1451,18 +1567,25 @@ local function setup_sidebar_keymaps(buf)
   map('[', function() jump_group(-1) end, 'Previous directory group')
   map('<CR>', function() activate_highlighted(false) end, 'Toggle group / switch session')
   map('i', function() activate_highlighted(true) end, 'Focus session input')
+  map('n', open_start_screen, 'Open start screen in selected directory')
+  map('d', delete_selected_session, 'Delete selected session (press d twice, Esc cancels)')
   map('/', function() open_search() end, 'Filter sessions')
   map('f', function() filter_current_dir() end, 'Filter by current directory')
   map('<Esc>', function()
+    local had_pending = state.pending_delete ~= nil
+    state.pending_delete = nil
     if vim.v.hlsearch == 1 then pcall(vim.cmd, 'nohlsearch') end
     if state.query ~= '' then
       state.query = ''
       apply_filter(false)
+    elseif had_pending then
+      render()
     end
-  end, 'Cancel search / clear filter')
+  end, 'Cancel search / delete / clear filter')
   map('r', function() manual_refresh() end, 'Refresh sessions')
   map('<leader>r', function() manual_refresh() end, 'Refresh sessions')
   map('<leader>R', function() restart_workspace() end, 'Restart workspace')
+  map('<leader><S-R>', function() restart_workspace() end, 'Restart workspace')
   map('t', function() toggle_grouping() end, 'Toggle group by directory')
   map('p', function() toggle_pin_current() end, 'Pin or unpin session')
   map('s', function() cycle_sort() end, 'Cycle sort field')
@@ -1480,7 +1603,19 @@ local function setup_sidebar_keymaps(buf)
   map('>', function() adjust_width(2) end, 'Widen sidebar')
   vim.api.nvim_create_autocmd('CursorMoved', {
     buffer = buf,
-    callback = function() sync_index_from_cursor() end,
+    callback = function()
+      local pending = state.pending_delete
+      sync_index_from_cursor()
+      if pending and not state.pending_delete then render() end
+    end,
+  })
+  vim.api.nvim_create_autocmd('BufLeave', {
+    buffer = buf,
+    callback = function()
+      if not state.pending_delete then return end
+      state.pending_delete = nil
+      render()
+    end,
   })
 end
 
@@ -1488,14 +1623,19 @@ local function cleanup_workspace()
   stop_timer()
   close_search(false)
   close_help(false)
+  close_terminal(state.terminal)
+  for _, terminal in pairs(state.terminals) do
+    close_terminal(terminal)
+  end
+  state.terminals = {}
   state.tabpage = nil
   state.return_tab = nil
   state.sidebar_win = nil
   state.sidebar_buf = nil
   state.main_win = nil
   state.current_id = nil
-  state.term_buf = nil
-  state.term_exited = false
+  state.pending_delete = nil
+  state.terminal = nil
   state.sessions = {}
   state.filtered = {}
   state.rows = {}
@@ -1529,14 +1669,24 @@ restart_workspace = function()
   for _, win in ipairs(wins) do
     if win ~= keep and vim.api.nvim_win_is_valid(win) then pcall(vim.api.nvim_win_close, win, true) end
   end
-  if state.term_buf and vim.api.nvim_buf_is_valid(state.term_buf) then
-    pcall(vim.api.nvim_buf_delete, state.term_buf, { force = true })
-  end
+  cleanup_workspace()
   if keep and vim.api.nvim_win_is_valid(keep) then
     vim.api.nvim_set_current_win(keep)
     vim.cmd 'enew'
   end
-  cleanup_workspace()
+  local loaded = package.loaded['custom.opencode_sessions']
+  if loaded then
+    package.loaded['custom.opencode_sessions'] = nil
+    local ok, fresh = pcall(require, 'custom.opencode_sessions')
+    if ok and type(fresh) == 'table' then
+      fresh.setup(vim.deepcopy(config))
+      fresh.open()
+      fresh.set_return_tab(saved_return_tab)
+      return
+    end
+    package.loaded['custom.opencode_sessions'] = loaded
+    notify('Cannot reload workspace: ' .. tostring(fresh), vim.log.levels.ERROR)
+  end
   M.open()
   if saved_return_tab and vim.api.nvim_tabpage_is_valid(saved_return_tab) and saved_return_tab ~= state.tabpage then
     state.return_tab = saved_return_tab
@@ -1558,7 +1708,7 @@ local function ensure_init()
       end)
     end,
   })
-  vim.api.nvim_create_autocmd('ColorScheme', {
+  vim.api.nvim_create_autocmd({ 'ColorScheme', 'FocusGained' }, {
     group = group,
     callback = define_highlights,
   })
@@ -1627,8 +1777,7 @@ function M.open()
   state.idx = 0
   state.query = ''
   state.current_id = nil
-  state.term_buf = nil
-  state.term_exited = false
+  state.terminal = nil
   state.active = {}
   state.jobs = {}
   state.job_parent = {}
@@ -1670,6 +1819,14 @@ end
 function M.restart()
   ensure_init()
   restart_workspace()
+end
+
+function M.active()
+  return workspace_valid() and state.tabpage == vim.api.nvim_get_current_tabpage()
+end
+
+function M.set_return_tab(tab)
+  if tab and vim.api.nvim_tabpage_is_valid(tab) and tab ~= state.tabpage then state.return_tab = tab end
 end
 
 function M.toggle()
