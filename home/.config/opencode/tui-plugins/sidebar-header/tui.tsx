@@ -102,11 +102,19 @@ export default Plugin.define({
         let header: Renderable | undefined
         let main: Renderable | undefined
 
+        // The sidebar draws its own title below the header, so the full-width overlay must stay one row
+        // to leave that row visible and align the main content with it.
+        const compact = () => sidebarVisible()
+        const rows = () => (compact() ? 1 : HEADER_ROWS)
+
         onMount(() => {
           const parent = header?.parent
           if (!parent) return
           main = parent.getChildren().find((child) => child !== header && child.width > 0 && child.height > 0)
-          if (main) main.paddingTop = HEADER_ROWS
+          if (main) main.paddingTop = rows()
+        })
+        createEffect(() => {
+          if (main) main.paddingTop = rows()
         })
         onCleanup(() => {
           if (main) main.paddingTop = 0
@@ -121,7 +129,7 @@ export default Plugin.define({
             top={0}
             left={0}
             right={0}
-            height={HEADER_ROWS}
+            height={rows()}
             zIndex={100}
             flexDirection="column"
             overflow="hidden"
@@ -145,7 +153,9 @@ export default Plugin.define({
                 </text>
               </box>
             </box>
-            <box height={1} backgroundColor={colors().page} />
+            <Show when={!compact()}>
+              <box height={1} backgroundColor={colors().page} />
+            </Show>
           </box>
         )
       }
