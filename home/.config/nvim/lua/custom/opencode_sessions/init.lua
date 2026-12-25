@@ -1211,7 +1211,11 @@ local function start_terminal(session)
   local dir = session.location and session.location.directory
   -- 空 Lua 表传给 termopen 会被当成列表而不是字典，因此始终设置 cwd。
   local cwd = (dir and dir ~= '' and vim.fn.isdirectory(dir) == 1) and dir or vim.fn.getcwd()
-  local opts = { cwd = cwd }
+  local opts = {
+    cwd = cwd,
+    -- OpenTUI's fallback width mode can leave stale foreground colors in the inner terminal.
+    env = { OPENTUI_FORCE_UNICODE = '1' },
+  }
 
   local buf = vim.api.nvim_create_buf(true, false)
   local ok, job = pcall(vim.api.nvim_buf_call, buf, function() return vim.fn.termopen({ exe, '--session', session.id }, opts) end)
