@@ -1,7 +1,7 @@
-[include]
-	path = ~/.config/git/config.local
 [credential]
 	helper = cache
+[include]
+	path = ~/.config/git/config.local
 [color]
 	ui = true
 [url "https://github.com/"]
