@@ -1,5 +1,20 @@
 import { spawn } from "node:child_process"
+import { readFileSync } from "node:fs"
+import { homedir } from "node:os"
+import { join } from "node:path"
 import { Plugin } from "@opencode/plugin"
+
+// Settings → Alerts → Notifications writes attention.notifications in cli.json.
+// Read it per event so toggling the setting applies without restarting the server.
+function notificationsEnabled() {
+  const configRoot = process.env.XDG_CONFIG_HOME || join(homedir(), ".config")
+  try {
+    const config = JSON.parse(readFileSync(join(configRoot, "opencode", "cli.json"), "utf8"))
+    return config?.attention?.notifications === true
+  } catch {
+    return false
+  }
+}
 
 function run(command, args) {
   return new Promise((resolve, reject) => {
@@ -42,6 +57,7 @@ export default Plugin.define({
       }
     }
     const handle = async (event) => {
+      if (!notificationsEnabled()) return
       const data = event.data
       const sessionID = data.sessionID
       if (

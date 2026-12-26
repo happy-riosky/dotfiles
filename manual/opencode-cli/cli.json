@@ -21,8 +21,13 @@
   },
   "plugins": [
     "./tui-plugins/tinty-theme",
-    "./tui-plugins/session-timeline"
+    "./tui-plugins/sidebar-header",
+    "./tui-plugins/session-timeline",
+    "-opencode.notifications"
   ],
+  "attention": {
+    "notifications": false
+  },
   "diffs": {
     "wrap": "word"
   },
