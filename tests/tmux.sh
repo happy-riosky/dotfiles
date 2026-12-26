@@ -618,7 +618,7 @@ test_relative_shift_bindings() {
 # zen 生命周期契约测试已拆至 tests/tmux-zen.sh（需 tmux 运行时，缺失时跳过）。
 
 # prefix+C-w 布局选择契约：经受管 layout.sh 的 popup 启动；即焚 switcher
-# 类（同 C-j/T）不做 3.8 new-pane 双绑定——select-layout 必须作用于外层
+# 类（同 T）不做 3.8 new-pane 双绑定——select-layout 必须作用于外层
 # 窗口；列表覆盖 stock M-1..M-7 全部七个布局；选择后显式 -t 弹窗内
 # runtime 解析的当前窗口。
 test_layout_picker_binding() {
@@ -630,7 +630,7 @@ test_layout_picker_binding() {
   ! grep -qE 'bind( -N .[^ ]* .*)? C-w new-pane' "$conf" || \
     fail 'prefix+C-w must stay a popup switcher (no 3.8 floating pane binding)'
   if grep -A2 -E "^bind( -N '[^']*')? C-w display-popup" "$conf" | grep -qE '^ *-[wh] '; then
-    fail 'layout popup must inherit the stock popup size (same as prefix+C-j)'
+    fail 'layout popup must inherit the stock popup size'
   fi
   for name in even-horizontal even-vertical main-horizontal main-vertical \
     tiled main-horizontal-mirrored main-vertical-mirrored; do
@@ -793,6 +793,23 @@ EOF
   [ "$(grep -oi filler <<<"$zen1_preview" | wc -l | tr -d ' ')" = 2 ] || \
     fail 'zen single-pane preview must show both side fillers'
   rm -rf "$tmp"
+}
+
+# prefix+C-j 会话/窗口树契约：>=3.8 把 prefix+w 的 choose-tree 界面镶进
+# new-pane 浮窗（不用 -Z，避免 zoom 回平铺；-h 隐藏浮窗自身预览，-k 退出
+# 销毁空浮窗）；<3.8 落回整窗 choose-tree -Zw。
+test_session_tree_binding() {
+  local conf="$ROOT/home/.tmux.conf"
+  grep -qE "^bind( -N '[^']*')? C-j choose-tree -Zw$" "$conf" || \
+    fail 'prefix+C-j fallback must use stock choose-tree -Zw'
+  grep -qF "bind -N 'Session select' C-j new-pane -x 90% -y 85% -X 5% -Y 8% -E" "$conf" || \
+    fail 'prefix+C-j >=3.8 must embed choose-tree in a 90%x85% floating pane'
+  grep -qF 'choose-tree -w -h -k' "$conf" || \
+    fail 'prefix+C-j floating tree must hide mode pane and kill empty pane on exit'
+  ! grep -qE "bind -N 'Session select' C-j new-pane.*choose-tree -[^ ]*Z" "$conf" || \
+    fail 'prefix+C-j floating tree must not use choose-tree -Z (unfloats pane)'
+  grep -qF 'set -as terminal-overrides ",xterm-kitty:U8=0:acsc=+q"' "$conf" || \
+    fail 'xterm-kitty must render choose-tree ACS arrow as horizontal line (joined branches)'
 }
 
 # tmux 的 #{?...} 分支以逗号分隔且不跟踪 #[...] 嵌套：分支内带逗号的
@@ -1021,5 +1038,6 @@ test_merge_window
 test_relative_shift_bindings
 test_layout_picker_binding
 test_layout_picker_flow
+test_session_tree_binding
 test_no_comma_style_inside_conditional
 printf 'tmux integration tests passed\n'
