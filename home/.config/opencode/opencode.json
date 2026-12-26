@@ -16,6 +16,11 @@
     }
   },
   "model": "kimi-code-plan-global/kimi-for-coding",
+  "agents": {
+    "compaction": {
+      "model": "pytrio/deepseek-flash"
+    }
+  },
   "providers": {
     "pytrio": {
       "name": "pytrio",
@@ -26,6 +31,10 @@
       "models": {
         "deepseek-flash": {
           "name": "deepseek-flash",
+          "limit": {
+            "context": 500000,
+            "input": 500000
+          },
           "capabilities": {
             "reasoning": {
               "supported": true,
@@ -350,6 +359,10 @@
         "gpt-6.3-astra": {
           "name": "gpt-6.3-astra",
           "package": "@opencode/ai/providers/openai-compatible/responses",
+          "limit": {
+            "context": 500000,
+            "input": 500000
+          },
           "variants": [
             {
               "id": "low",
