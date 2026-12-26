@@ -3,11 +3,9 @@
 #
 # 调用：
 #   fingers-action <pane_id> [client_name]
-#       # 普通 hint（stdin 为选中的匹配文本）：仅 ses_* 用 ocv 在当前 pane
-#       # 直开（respawn-pane），其他文本静默（插件执行 action 前已复制到
-#       # buffer/剪贴板）
+#       # 普通 hint（stdin 为匹配文本）：ses_* 在当前 pane 打开，PNG 在浮动 pane 预览。
 #   fingers-action --ctrl <pane_id> [client_name]
-#       # ctrl+hint：已存在的文件/目录弹出 display-menu 选择打开方式；
+#       # ctrl+hint：PNG 只保留插件预复制，其他已存在的文件/目录弹出 display-menu；
 #       # Neovim 走 floating pane（旧 tmux 回退新窗口），Browser/Open 走系统
 #       # 打开器；其他文本（含 ses_*，不触发 ocv）沿用插件默认 :open:
 #   fingers-action --act <nvim|browser|open> <base64-target> [pane_id]
@@ -35,22 +33,24 @@ decode_target() {
 }
 
 new_window() {
-  local pane=$1 cwd=$2 command=$3 session
+  local pane=$1 cwd=$2 session
+  shift 2
   if [ -n "$pane" ]; then
     session=$(tmux display-message -p -t "$pane" '#{session_id}')
-    tmux new-window -c "$cwd" -t "$session" "$command"
+    tmux new-window -c "$cwd" -t "$session" "$@"
   else
-    tmux new-window -c "$cwd" "$command"
+    tmux new-window -c "$cwd" "$@"
   fi
 }
 
 floating_pane() {
-  local pane=$1 cwd=$2 command=$3 args=()
+  local pane=$1 cwd=$2 size=$3 offset=$4 args=()
+  shift 4
   [ -n "$pane" ] && args+=(-t "$pane")
-  if tmux new-pane "${args[@]}" -x 90% -y 90% -X 5% -Y 5% -c "$cwd" "$command" 2>/dev/null; then
+  if tmux new-pane ${args[@]+"${args[@]}"} -x "$size" -y "$size" -X "$offset" -Y "$offset" -c "$cwd" "$@" 2>/dev/null; then
     return 0
   fi
-  new_window "$pane" "$cwd" "$command"
+  new_window "$pane" "$cwd" "$@"
 }
 
 open_session() {
@@ -76,7 +76,7 @@ open_nvim() {
     base=$(basename -- "$target")
     command="exec nvim -- $(quote_sh "$base")"
   fi
-  floating_pane "$pane" "$dir" "$command"
+  floating_pane "$pane" "$dir" 90% 5% "$command"
 }
 
 open_browser() {
@@ -156,17 +156,49 @@ run_act() {
   esac
 }
 
+resolve_path() {
+  case "$1" in
+    '~') printf '%s' "$HOME" ;;
+    '~/'*) printf '%s' "$HOME/${1#\~/}" ;;
+    /*) printf '%s' "$1" ;;
+    *) printf '%s' "$PWD/$1" ;;
+  esac
+}
+
+is_png_path() {
+  [[ "$1" == *.[pP][nN][gG] && "$1" != *://* ]]
+}
+
+preview_png() {
+  local target=$1 pane=$2 client=$3 terminal format=
+  local -a client_args=()
+  [ -n "$client" ] && client_args=(-c "$client")
+  terminal=$(tmux display-message -p ${client_args[@]+"${client_args[@]}"} '#{client_termname}') || terminal=
+  case "$terminal" in
+    xterm-kitty|xterm-ghostty) format=kitty ;;
+  esac
+  floating_pane "$pane" "$PWD" 45% 28% bash -c '
+    file=$1
+    if [ -n "$2" ]; then set -- --format "$2"; else set --; fi
+    if command -v chafa >/dev/null 2>&1; then
+      chafa --passthrough tmux --animate off "$@" -- "$file"
+    else
+      printf "PNG preview requires chafa.\n" >&2
+    fi
+    printf "\nPress Enter to close."
+    IFS= read -r
+  ' bash "$target" "$format"
+}
+
 ctrl_action() {
   local pane=$1 client=$2 match target
   match=$(cat)
   [ -n "$match" ] || exit 0
 
-  case "$match" in
-    '~') target=$HOME ;;
-    '~/'*) target="$HOME/${match#\~/}" ;;
-    /*) target=$match ;;
-    *) target="$PWD/$match" ;;
-  esac
+  target=$(resolve_path "$match")
+  if is_png_path "$match" && [ ! -d "$target" ]; then
+    return 0
+  fi
   if [ -f "$target" ] || [ -d "$target" ]; then
     show_menu "$target" "$pane" "$client"
     return 0
@@ -175,12 +207,17 @@ ctrl_action() {
 }
 
 main_action() {
-  local pane=$1 match
+  local pane=$1 client=$2 match target
   match=$(cat)
   [ -n "$match" ] || exit 0
 
   if [[ "$match" =~ ^ses_[A-Za-z0-9]{8,}$ ]]; then
     open_session "$match" "$pane"
+  elif is_png_path "$match"; then
+    target=$(resolve_path "$match")
+    if [ -f "$target" ]; then
+      preview_png "$target" "$pane" "$client"
+    fi
   fi
 }
 

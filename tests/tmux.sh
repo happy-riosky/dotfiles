@@ -823,9 +823,8 @@ test_no_comma_style_inside_conditional() {
   fi
 }
 
-# prefix+f action 分发契约：普通 hint 经 fingers-action 仅处理 ses_*（在
-# 当前 pane 用 respawn-pane 直接打开 OCV 会话），其他文本静默（插件已
-# 预复制）；ctrl+hint 经同一脚本 --ctrl 对已存在文件/目录弹打开方式菜单，
+# prefix+f action 分发契约：普通 hint 打开 ses_* 会话或 PNG 预览，其他文本静默；
+# ctrl+hint 对 PNG 只保留插件预复制，对其他已存在文件/目录弹打开方式菜单，
 # Neovim 走 floating pane（旧 tmux 回退新窗口），其他文本沿用插件默认
 # :open:；root 绑定手动传 pane/client，prefix+u / prefix+F 不受影响。
 test_fingers_action_binding() {
@@ -848,7 +847,8 @@ test_fingers_action_binding() {
 }
 
 test_fingers_action_dispatch() {
-  local tmp script file dir enc denc commands cmd
+  local tmp script file dir enc denc commands cmd png match
+  local -a preview_args
   tmp="$(mktemp -d)"
   script="$ROOT/home/.local/bin/fingers-action"
   mkdir -p "$tmp/bin" "$tmp/home/.config/yazi/scripts" "$tmp/work/dir with space"
@@ -862,9 +862,14 @@ fi
   for arg in "\$@"; do printf '\\t%s' "\$arg"; done
   printf '\\n'
 } >> "$tmp/tmux.log"
-if [ "\${1:-}" = display-message ]; then
-  printf '\$0\\n'
-fi
+case "\${1:-}" in
+  display-message)
+    case "\${*: -1}" in
+      '#{client_termname}') printf 'xterm-kitty\\n' ;;
+      *) printf '\$0\\n' ;;
+    esac ;;
+  new-pane|new-window) printf '%s\\0' "\$@" > "$tmp/preview.args" ;;
+esac
 EOF
   printf '#!/usr/bin/env bash\nexit 0\n' > "$tmp/bin/ocv-client"
   cp "$tmp/bin/ocv-client" "$tmp/bin/ocv"
@@ -872,6 +877,10 @@ EOF
 #!/usr/bin/env bash
 pwd > "$tmp/nvim.cwd"
 printf '%s\\n' "\$@" > "$tmp/nvim.args"
+EOF
+  cat > "$tmp/bin/chafa" <<EOF
+#!/usr/bin/env bash
+printf '%s\\n' "\$@" > "$tmp/chafa.args"
 EOF
   cat > "$tmp/bin/uname" <<'EOF'
 #!/usr/bin/env bash
@@ -918,7 +927,43 @@ EOF
   printf 'msg_12345678' | run_fingers_action '%3' '/dev/ttys000'
   printf '/no/such/path' | run_fingers_action '%3' '/dev/ttys000'
   [ ! -s "$tmp/tmux.log" ] || \
-    fail 'non-ses_* matches must not launch any action on plain hint'
+    fail 'plain text and missing paths must not launch any action on plain hint'
+
+  : > "$tmp/opener.log"
+  for match in 'shot.png' "dir with space/a'b;c#.PNG" '~/shot.png' "$tmp/work/shot.png"; do
+    case "$match" in
+      '~/'*) png="$tmp/home/${match#\~/}" ;;
+      /*) png=$match ;;
+      *) png="$tmp/work/$match" ;;
+    esac
+    : > "$png"
+    : > "$tmp/tmux.log"
+    printf '%s' "$match" | run_fingers_action --ctrl '%3' '/dev/ttys000'
+    [ ! -s "$tmp/tmux.log" ] && [ ! -s "$tmp/opener.log" ] || \
+      fail 'ctrl+hint on PNG must only retain the copied path'
+
+    printf '%s' "$match" | run_fingers_action '%3' '/dev/ttys000'
+    grep -qF $'\tnew-pane\t-t\t%3\t-x\t45%\t-y\t45%\t-X\t28%\t-Y\t28%' "$tmp/tmux.log" || \
+      fail 'plain PNG hint did not open a centered 45% floating pane in the hint window'
+    ! grep -q 'new-window' "$tmp/tmux.log" || fail 'PNG must not open a window when floating panes are available'
+    preview_args=()
+    while IFS= read -r -d '' cmd; do preview_args+=("$cmd"); done < "$tmp/preview.args"
+    printf '\n' | PATH="$tmp/bin:$PATH" "${preview_args[@]:13}" > /dev/null || fail 'PNG preview command failed'
+    printf '%s\n' '--passthrough' 'tmux' '--animate' 'off' '--format' 'kitty' '--' "$png" > "$tmp/expected-chafa.args"
+    cmp -s "$tmp/chafa.args" "$tmp/expected-chafa.args" || fail 'Chafa did not receive the PNG as one safe argv'
+  done
+
+  : > "$tmp/tmux.log"
+  : > "$tmp/fail-new-pane"
+  printf 'shot.png' | run_fingers_action '%3' '/dev/ttys000'
+  rm -f "$tmp/fail-new-pane"
+  grep -qF $'\tnew-window\t-c\t' "$tmp/tmux.log" || fail 'PNG preview must fall back on older tmux'
+
+  : > "$tmp/tmux.log"
+  printf 'missing.png' | run_fingers_action '%3' '/dev/ttys000'
+  printf 'missing.png' | run_fingers_action --ctrl '%3' '/dev/ttys000'
+  [ ! -s "$tmp/tmux.log" ] && [ ! -s "$tmp/opener.log" ] || \
+    fail 'missing PNG must remain copy-only'
 
   # 文件：普通 hint 只复制不处理；ctrl+hint 才弹菜单
   file="$tmp/work/dir with space/a'b;c#.txt"

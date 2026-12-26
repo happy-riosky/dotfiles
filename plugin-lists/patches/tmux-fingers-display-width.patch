@@ -86,7 +86,7 @@ index 0000000..95e325c
 +  end
 +end
 diff --git a/src/fingers/hinter.cr b/src/fingers/hinter.cr
-index 0a9695f..2fae2ae 100644
+index 0a9695f..83d741b 100644
 --- a/src/fingers/hinter.cr
 +++ b/src/fingers/hinter.cr
 @@ -77,17 +77,8 @@ module Fingers
@@ -94,7 +94,7 @@ index 0a9695f..2fae2ae 100644
 
      def process_line(line, line_index, ending)
 -      tab_positions = tab_positions_for(line)
-       result = line.gsub(pattern) { |_m| replace($~, line_index) }
+-      result = line.gsub(pattern) { |_m| replace($~, line_index) }
 -      initial_length = result.size
 -      result = expand_tabs(result, tab_positions)
 -      tab_correction = result.size - initial_length
@@ -104,13 +104,20 @@ index 0a9695f..2fae2ae 100644
 -      padding_amount = (width - line.size - double_width_correction - tab_correction)
 -      padding = padding_amount > 0 ? " " * padding_amount : ""
 -      output.print(result + padding + ending)
++      result = continuations[:rows].includes?(line_index) ? line : line.gsub(pattern) { |_m| replace($~, line_index) }
 +      output.print(Fingers.config.backdrop_style + DisplayWidth.pad_row(result, width) + ending)
      end
 
      def pattern : Regex
-@@ -114,15 +105,13 @@ module Fingers
-       captured_text = captured_text_for_match(match)
-       relative_capture_offset = relative_capture_offset_for_match(match, captured_text)
+@@ -111,18 +102,17 @@ module Fingers
+     def replace(match, line_index)
+       text = match[0]
+
+-      captured_text = captured_text_for_match(match)
+-      relative_capture_offset = relative_capture_offset_for_match(match, captured_text)
++      visible_text = match["match"]? || text
++      captured_text = captured_text_for_match(match, line_index)
++      relative_capture_offset = relative_capture_offset_for_match(match, visible_text)
 
 -      absolute_offset = {
 -        line_index,
@@ -123,23 +130,99 @@ index 0a9695f..2fae2ae 100644
 
        # hint is longer than highlighted text, put it back in hint stack
 -      if hint.size > captured_text.size
-+      if DisplayWidth.of(hint) > DisplayWidth.of(captured_text)
++      if DisplayWidth.of(hint) > DisplayWidth.of(visible_text)
          hints.push(hint)
          return text
        end
-@@ -145,6 +134,11 @@ module Fingers
-       match["match"]? || match[0]
+@@ -141,8 +131,72 @@ module Fingers
+       )
      end
 
+-    def captured_text_for_match(match)
+-      match["match"]? || match[0]
++    def captured_text_for_match(match, line_index)
++      continuations[:targets][{line_index, match.begin(0)}]? || match["match"]? || match[0]
++    end
++
++    URL = Regex.new("\\A(?:#{Config::BUILTIN_PATTERNS["url"]})\\z")
++    PATH = Regex.new("\\A(?:#{Config::BUILTIN_PATTERNS["path"]})\\z")
++    RELATIVE_FRAGMENT = /\A[\w.\-@%+~?&=#;,]+(?:\/[\w.\-@%+~?&=#;,]+)*\/?\z/
++    INDEPENDENT_PATH = /\A(?:\.{1,2}|~)\//
++
++    private getter continuations : NamedTuple(rows: Set(Int32), targets: Hash(Tuple(Int32, Int32), String)) do
++      rows = Set(Int32).new
++      targets = {} of Tuple(Int32, Int32) => String
++      allow_url = patterns.includes?(Config::BUILTIN_PATTERNS["url"])
++      allow_path = patterns.includes?(Config::BUILTIN_PATTERNS["path"])
++      if reuse_hints && (allow_url || allow_path)
++        lines.each_with_index do |line, row|
++          next if rows.includes?(row)
++          tail = line.rstrip
++          line.scan(pattern) do |match|
++            next if match["match"]? || match.end(0) != tail.size
++            text = match[0]
++            kind = if allow_url && URL.matches?(text)
++                     URL
++                   elsif allow_path && PATH.matches?(text)
++                     PATH
++                   end
++            next unless kind
++
++            following = row + 1
++            previous_line = tail
++            while next_line = lines[following]?
++              fragment = next_line.strip
++              starts_with_slash = fragment.starts_with?('/')
++              break unless RELATIVE_FRAGMENT.matches?(fragment.lchop('/')) && !INDEPENDENT_PATH.matches?(fragment)
++              indented = next_line.lstrip != next_line
++              token_like = fragment.includes?('/') || fragment.includes?('.') || (kind == URL && fragment.includes?('='))
++              after_separator = text.ends_with?('/') || (kind == URL && text.ends_with?('&'))
++              # A program can insert a hard newline inside a path component.
++              # Require both a path-like suffix and evidence of wrapping there.
++              inside_path = kind == PATH && token_like && (indented || DisplayWidth.of(previous_line) == width)
++              combined = text + fragment
++              break unless kind.matches?(combined)
++              obvious_wrap = !starts_with_slash && ((after_separator && (indented || token_like)) || inside_path)
++              break unless obvious_wrap || (kind == PATH && existing_path_continuation?(text, fragment, combined))
++              text = combined
++              rows.add(following)
++              previous_line = next_line.rstrip
++              following += 1
++            end
++            targets[{row, match.begin(0)}] = text if following > row + 1
++          end
++        end
++      end
++      {rows: rows, targets: targets}
++    end
++
++    private def existing_path_continuation?(head, fragment, combined)
++      # An application can wrap before the pane edge or immediately before a slash.
++      # In those ambiguous cases, don't take a standalone absolute path away.
++      head.starts_with?('/') && File.file?(combined) &&
++        !(fragment.starts_with?('/') && File.exists?(fragment))
++    end
++
 +    private def cursor_steps(prefix)
 +      # tmux skips the padding cell of a wide glyph on each cursor-right.
 +      prefix.each_grapheme.count { |cluster| DisplayWidth.of(cluster) > 0 }
-+    end
-+
-     def hint_for_text(text)
-       return pop_hint! unless reuse_hints
+     end
 
-@@ -232,32 +226,6 @@ module Fingers
+     def hint_for_text(text)
+@@ -209,9 +263,10 @@ module Fingers
+     def count_unique_matches
+       match_set = Set(String).new
+
+-      lines.each do |line|
++      lines.each_with_index do |line, row|
++        next if continuations[:rows].includes?(row)
+         line.scan(pattern) do |match|
+-          match_set.add(captured_text_for_match(match))
++          match_set.add(captured_text_for_match(match, row))
+         end
+       end
+
+@@ -232,32 +287,6 @@ module Fingers
        result
      end
 
