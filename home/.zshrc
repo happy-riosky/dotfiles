@@ -112,12 +112,14 @@ bindkey -M emacs '^O' clear-screen
 bindkey -M viins '^O' clear-screen
 bindkey -M vicmd '^O' clear-screen
 
-# fzf key-bindings：Ctrl-R 模糊搜历史（Enter 填入缓冲区，可改再执行）、
+# fzf key-bindings：Ctrl-R 模糊搜历史（Enter 填入缓冲区，可改再执行；Ctrl-Y
+# 复制当前命令到系统剪贴板）、
 # Ctrl-T 模糊插入路径；Alt-C 不绑（目录跳转由 zoxide 的 z/zi 负责）。
 # fzf >= 0.48 用内嵌 `fzf --zsh`；Debian/Ubuntu 仓库版偏旧，回退发行版脚本。
 if command -v fzf >/dev/null 2>&1; then
   autoload -Uz is-at-least
   export FZF_ALT_C_COMMAND=''   # 须在 source 前设置，key-bindings 据此跳过 Alt-C
+  export FZF_CTRL_R_OPTS="${FZF_CTRL_R_OPTS-} --bind='ctrl-y:execute-silent(printf %s {2..} | pbcopy)'"
   fzf_version="${$(fzf --version 2>/dev/null)%% *}"
   if is-at-least 0.48 "$fzf_version" 2>/dev/null; then
     source <(fzf --zsh)
