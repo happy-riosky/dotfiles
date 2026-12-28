@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { createHistory, duration } from "../home/.config/opencode/tui-plugins/shell-times/history.mjs"
+import { createHistory, duration, startLabel } from "../home/.config/opencode/tui-plugins/shell-times/history.mjs"
 
 function shell(id, sessionID = "ses_a") {
   return { id, command: "sleep 5\nprintf done", metadata: { sessionID }, status: "running", time: { started: 1000 } }
@@ -40,4 +40,9 @@ test("elapsed time handles clock skew and long commands", () => {
   assert.equal(duration({ started: 1000 }, 900), "0.0s")
   assert.equal(duration({ started: 0 }, 61999), "1m 1s")
   assert.equal(duration({ started: 0 }, 3661000), "1h 1m 1s")
+})
+
+test("start labels show the local start time in 24-hour format", () => {
+  const started = new Date(2026, 11, 28, 13, 24, 5).getTime()
+  assert.equal(startLabel(started), "13:24:05")
 })

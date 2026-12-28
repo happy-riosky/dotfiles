@@ -1,8 +1,9 @@
 import { Plugin } from "@opencode/plugin/tui"
 import type { ShellInfo } from "@opencode/client"
+import type { ScrollBoxRenderable } from "@opentui/core"
 import { useTerminalDimensions } from "@opentui/solid"
 import { For, Show, createEffect, createMemo, createSignal, onCleanup } from "solid-js"
-import { createHistory, duration } from "./history.mjs"
+import { createHistory, duration, startLabel } from "./history.mjs"
 
 const name = "riosky.shell-times"
 
@@ -51,13 +52,29 @@ export default Plugin.define({
         .sort((a, b) => b.time.started - a.time.started))
       const recent = createMemo(() => completed().filter((shell) => shell.sessionID === props.sessionID))
       const [now, setNow] = createSignal(Date.now())
+      const height = () => Math.max(1, Math.floor(dimensions().height * 0.7) - 3)
+      let scroll: ScrollBoxRenderable | undefined
+
+      createEffect(() => running().forEach(history.observe))
       createEffect(() => {
-        for (const shell of running()) history.observe(shell)
         if (!running().length) return
         setNow(Date.now())
         const timer = setInterval(() => setNow(Date.now()), 1000)
         onCleanup(() => clearInterval(timer))
       })
+
+      context.keymap.layer(() => ({
+        mode: "modal",
+        commands: [
+          { bind: "up,k", run: () => scroll?.scrollBy(-1) },
+          { bind: "down,j", run: () => scroll?.scrollBy(1) },
+          { bind: "pageup", run: () => scroll?.scrollBy(-height()) },
+          { bind: "pagedown", run: () => scroll?.scrollBy(height()) },
+          { bind: "home", run: () => scroll?.scrollTo(0) },
+          { bind: "end", run: () => scroll?.scrollTo(scroll.scrollHeight) },
+        ],
+      }))
+
       function Row(props: { shell: Pick<ShellInfo, "status" | "exit" | "command" | "time"> }) {
         const status = () => {
           const { status, exit } = props.shell
@@ -68,8 +85,9 @@ export default Plugin.define({
         }
         return (
           <box flexDirection="column" paddingRight={1} paddingBottom={1}>
-            <text fg={context.theme.text.muted} flexShrink={0} wrapMode="none">
-              {`${duration(props.shell.time, props.shell.status === "running" ? now() : 0)} · ${status()}`}
+            <text fg={context.theme.text.muted} wrapMode="none" truncate>
+              <span style={{ fg: context.theme.syntax.type }}>{startLabel(props.shell.time.started)}</span>
+              <span>{` · ${duration(props.shell.time, props.shell.status === "running" ? now() : 0)} · ${status()}`}</span>
             </text>
             <text fg={context.theme.text.base} wrapMode="char">{props.shell.command}</text>
           </box>
@@ -78,18 +96,22 @@ export default Plugin.define({
 
       return (
         <box gap={1} paddingX={2} paddingY={1} flexDirection="column">
-          <box flexDirection="row" justifyContent="space-between" flexShrink={0}>
-            <text fg={context.theme.text.base}><b>Shell timings</b></text>
-            <text fg={context.theme.text.muted} onMouseUp={() => context.ui.dialog.clear()}>Esc Close</text>
-          </box>
+          <text fg={context.theme.text.base}><b>Shell timings</b></text>
           <Show when={running().length || recent().length}
             fallback={<text fg={context.theme.text.muted}>No shell commands observed in this session.</text>}>
-            <scrollbox maxHeight={Math.max(1, Math.floor(dimensions().height * 0.7) - 3)}
+            <scrollbox ref={(el) => { scroll = el }} maxHeight={height()}
+              verticalScrollbarOptions={{
+                showArrows: false,
+                trackOptions: { foregroundColor: context.theme.border.base, backgroundColor: "transparent" },
+              }}
               horizontalScrollbarOptions={{ visible: false }}>
               <For each={running()}>{(shell) => <Row shell={shell} />}</For>
               <For each={recent()}>{(shell) => <Row shell={shell} />}</For>
             </scrollbox>
           </Show>
+          <text fg={context.theme.text.muted} wrapMode="none" truncate>
+            ↑↓ Scroll · Esc Close
+          </text>
         </box>
       )
     }

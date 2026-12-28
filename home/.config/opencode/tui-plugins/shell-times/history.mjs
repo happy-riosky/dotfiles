@@ -1,3 +1,5 @@
+const clock = new Intl.DateTimeFormat("en-GB", { timeStyle: "medium", hourCycle: "h23" })
+
 export function createHistory() {
   const running = new Map()
   return {
@@ -24,4 +26,8 @@ export function duration(time, now) {
   const hours = Math.floor(seconds / 3600)
   const minutes = Math.floor(seconds / 60) % 60
   return `${hours ? `${hours}h ` : ""}${minutes}m ${Math.floor(seconds % 60)}s`
+}
+
+export function startLabel(started) {
+  return clock.format(started)
 }
