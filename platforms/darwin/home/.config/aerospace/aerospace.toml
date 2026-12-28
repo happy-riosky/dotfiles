@@ -145,6 +145,10 @@ if.app-id = 'com.apple.systempreferences'
 run = 'layout floating'
 
 [[on-window-detected]]
+if.app-id = 'com.microsoft.edgemac.app.agimnkijcaahngcdmfeangaknmldooml'
+run = 'layout floating'
+
+[[on-window-detected]]
 if.app-id = 'com.anthropic.claudefordesktop'
 run = 'move-node-to-workspace A'
 
