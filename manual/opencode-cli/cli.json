@@ -23,6 +23,7 @@
     "./tui-plugins/tinty-theme",
     "./tui-plugins/sidebar-header",
     "./tui-plugins/session-timeline",
+    "./tui-plugins/shell-times",
     "-opencode.notifications"
   ],
   "attention": {
