@@ -95,7 +95,7 @@ export default Plugin.define({
       }
 
       return (
-        <box gap={1} paddingX={2} paddingY={1} flexDirection="column">
+        <box gap={1} paddingX={2} paddingBottom={1} flexDirection="column">
           <text fg={context.theme.text.base}><b>Shell timings</b></text>
           <Show when={running().length || recent().length}
             fallback={<text fg={context.theme.text.muted}>No shell commands observed in this session.</text>}>

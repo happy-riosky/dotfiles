@@ -117,7 +117,7 @@ export default Plugin.define({
       }))
 
       return (
-        <box flexDirection="column" gap={1} paddingX={2} paddingY={1}>
+        <box flexDirection="column" gap={1} paddingX={2} paddingBottom={1}>
           <box flexDirection="column">
             <text fg={context.theme.text.base}><b>Full session timeline</b></text>
             <Show when={metadata()}>
