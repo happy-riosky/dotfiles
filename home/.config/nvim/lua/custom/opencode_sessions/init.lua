@@ -800,8 +800,9 @@ local function current_row()
   return state.rows[state.idx]
 end
 
-local function apply_filter(refreshing)
+local function apply_filter(refreshing, keep_position)
   local prev = current_row()
+  if keep_position then prev = nil end
   local prev_id = prev and prev.kind == 'session' and prev.session.id or nil
   local prev_dir = prev and prev.dir or nil
   local prev_kind = prev and prev.kind or nil
@@ -998,7 +999,7 @@ local function toggle_pin_current()
   local pinned = not state.pinned[id]
   state.pinned[id] = pinned and true or nil
   save_pins()
-  apply_filter(true)
+  apply_filter(true, not pinned)
   notify(pinned and 'Pin session' or 'Unpin session')
 end
 

@@ -68,6 +68,15 @@ local function select_line(text)
 end
 
 select_line 'Other session'
+local original_row = vim.api.nvim_win_get_cursor(sidebar)[1]
+press 'p'
+local pinned_row = vim.api.nvim_win_get_cursor(sidebar)[1]
+assert(pinned_row < original_row and vim.api.nvim_get_current_line():find('Other session', 1, true), 'pinning must follow the session')
+press 'p'
+assert(vim.api.nvim_win_get_cursor(sidebar)[1] == pinned_row, 'unpinning must keep the list position')
+assert(vim.api.nvim_get_current_line():find('Initial session', 1, true), 'unpinning must restore the normal order')
+
+select_line 'Other session'
 press 'n'
 assert(vim.deep_equal(terminals[2], { args = { 'opencode' }, cwd = other_dir }))
 assert(vim.api.nvim_get_current_win() ~= sidebar, 'start screen should receive focus')
