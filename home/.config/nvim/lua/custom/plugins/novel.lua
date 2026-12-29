@@ -14,7 +14,48 @@ local options = {
 local heading =
   vim.regex [=[\v^[[:space:]　]*\zs(第[0-9０-９零〇一二两三四五六七八九十百千万]+[章回节卷]($|[[:space:]　:：])|(序章|楔子|尾声|后记)[[:space:]　]*$)]=]
 local trailing_space = vim.regex [=[\v[[:space:]　]+$]=]
+local blank_line = vim.regex [=[\v^[[:space:]　]*$]=]
+local paragraph_ns = api.nvim_create_namespace 'novel-paragraph-gaps'
+local paragraph_buffers = {}
 local insert_keys = { 'i', 'I', 'a', 'A', 'o', 'O', 'R', 'gi', 'gI', 'gR' }
+
+local function refresh_paragraph_gaps(buf)
+  api.nvim_buf_clear_namespace(buf, paragraph_ns, 0, -1)
+  local lines = api.nvim_buf_get_lines(buf, 0, -1, false)
+  for i = 1, #lines - 1 do
+    if not blank_line:match_str(lines[i]) and not blank_line:match_str(lines[i + 1]) then
+      api.nvim_buf_set_extmark(buf, paragraph_ns, i - 1, 0, { virt_lines = { { { '' } } } })
+    end
+  end
+end
+
+local function update_paragraph_scope()
+  local wins = {}
+  for win in pairs(readers) do
+    wins[#wins + 1] = win
+  end
+  api.nvim__ns_set(paragraph_ns, { wins = wins })
+end
+
+local function sync_paragraph_gaps()
+  local active = {}
+  for _, state in pairs(readers) do
+    active[state.buf] = true
+  end
+  for buf in pairs(paragraph_buffers) do
+    if not active[buf] then
+      api.nvim_buf_clear_namespace(buf, paragraph_ns, 0, -1)
+      paragraph_buffers[buf] = nil
+    end
+  end
+  for buf in pairs(active) do
+    if not paragraph_buffers[buf] then
+      paragraph_buffers[buf] = true
+      refresh_paragraph_gaps(buf)
+    end
+  end
+  update_paragraph_scope()
+end
 
 local function chapters(state)
   local tick = api.nvim_buf_get_changedtick(state.buf)
@@ -155,6 +196,7 @@ end
 
 local function stop(win, state, defer)
   readers[win] = nil
+  sync_paragraph_gaps()
   unmap(state)
   if api.nvim_win_is_valid(win) and api.nvim_win_get_buf(win) == state.buf then restore_options(win, state) end
   if defer then
@@ -177,6 +219,7 @@ local function toggle()
     vim.wo[win][0][name] = value
   end
   map(win, state)
+  sync_paragraph_gaps()
 end
 
 local function setup_buffer(buf)
@@ -247,8 +290,15 @@ api.nvim_create_autocmd('WinClosed', {
     local state = readers[win]
     if state then
       readers[win] = nil
+      sync_paragraph_gaps()
       vim.schedule(function() close_sidebar(state) end)
     end
+  end,
+})
+api.nvim_create_autocmd({ 'TextChanged', 'InsertLeave', 'BufReadPost', 'BufWritePost' }, {
+  group = group,
+  callback = function(args)
+    if paragraph_buffers[args.buf] then refresh_paragraph_gaps(args.buf) end
   end,
 })
 api.nvim_create_autocmd({ 'BufEnter', 'BufFilePost' }, {

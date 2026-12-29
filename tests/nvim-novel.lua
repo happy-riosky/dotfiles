@@ -148,4 +148,26 @@ eq(true, vim.bo.readonly)
 eq(false, vim.bo.modifiable)
 vim.cmd 'edit code.lua'
 eq(vim.fn.fnamemodify('code.lua', ':p'), fixed_wraps[#fixed_wraps])
+
+vim.cmd 'edit spacing.txt'
+local spaced = api.nvim_get_current_buf()
+api.nvim_buf_set_lines(spaced, 0, -1, false, { '第一段', '', '第二段', '第三段' })
+vim.bo.modified = false
+local spaced_reader = api.nvim_get_current_win()
+vim.cmd 'vsplit'
+local spaced_normal = api.nvim_get_current_win()
+assert(spaced_reader ~= spaced_normal)
+api.nvim_set_current_win(spaced_reader)
+keys '<leader>tx'
+vim.cmd.redraw()
+eq(5, api.nvim_win_text_height(spaced_reader, {}).all)
+eq(4, api.nvim_win_text_height(spaced_normal, {}).all)
+api.nvim_win_set_cursor(spaced_reader, { 3, 0 })
+keys 'gj'
+eq(4, vim.fn.line '.')
+keys '<leader>tx'
+vim.cmd.redraw()
+eq(4, api.nvim_win_text_height(spaced_reader, {}).all)
+eq(4, api.nvim_win_text_height(spaced_normal, {}).all)
+eq({ '第一段', '', '第二段', '第三段' }, api.nvim_buf_get_lines(spaced, 0, -1, false))
 print 'nvim novel: ok'
