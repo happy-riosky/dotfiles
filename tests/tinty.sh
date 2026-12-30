@@ -48,7 +48,7 @@ run_generate() {
 }
 
 test_generate_accent() {
-  local flavor lazygit ghdash glow
+  local flavor lazygit ghdash glow palette
 
   # 无 accent-slot：锚点槽渲染 base0A 值（历史行为）
   fake_scheme "$TMP_ROOT/xdg-data-default"
@@ -59,6 +59,9 @@ test_generate_accent() {
   glow="$TMP_ROOT/xdg-cfg-default/tinted-theming/tinty-glow.json"
   grep -q 'marker_selected = { fg = "#20000a", bg = "#20000a" }' "$flavor" || \
     fail 'generate: marker_selected did not render base0A accent'
+  palette="$TMP_ROOT/xdg-cfg-default/yazi/mermaid-palette.json"
+  grep -q '"request": "#210000"' "$palette" && grep -q '"response": "#190000"' "$palette" || \
+    fail 'generate: Mermaid palette must use base0B for requests and base09 for responses'
   grep -A1 "activeBorderColor:" "$lazygit" | grep -q "'#20000a'" || \
     fail 'generate: lazygit activeBorder did not render base0A accent'
   grep -q "warning: '{{base0A}}'" "$ghdash" && fail 'generate: gh-dash placeholder unsubstituted'

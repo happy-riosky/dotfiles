@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # 生成跟随 tinty 的运行时主题产物（读取当前 scheme 的 base16/base24 调色板）：
 #   1. yazi flavor：yazi-flavor.template + yazi-tmtheme.template →
-#      ~/.config/yazi/flavors/tinty-{dark,light}.yazi/
+#      ~/.config/yazi/flavors/tinty-{dark,light}.yazi/；Mermaid 预览同源配色
+#      → ~/.config/yazi/mermaid-palette.json
 #   2. glow (glamour) 样式：glow.template →
 #      ~/.config/tinted-theming/tinty-glow.json（顶层 _tinty_scheme 标记
 #      供调用方校验新鲜度：标记 != current_scheme 时调用方须回退内建样式，
@@ -138,6 +139,7 @@ for flavor_dir in $flavor_dirs; do
   render "$flavor_dir/flavor.toml" "$SCRIPT_DIR/yazi-flavor.template"
   render "$flavor_dir/tmtheme.xml" "$SCRIPT_DIR/yazi-tmtheme.template"
 done
+render "${XDG_CONFIG_HOME:-$HOME/.config}/yazi/mermaid-palette.json" "$SCRIPT_DIR/yazi-mermaid.template"
 mkdir -p "$(dirname "$glow_style")"
 render "$glow_style" "$SCRIPT_DIR/glow.template"
 mkdir -p "$(dirname "$lazygit_overlay")"

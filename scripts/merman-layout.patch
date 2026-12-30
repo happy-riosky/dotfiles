@@ -1,0 +1,40 @@
+--- a/src/flowchart/layout.ts
++++ b/src/flowchart/layout.ts
+@@ -1210,5 +1210,14 @@
++  // 同层的纵向回路放在左侧，避免返回线绕过其他组。
++  const loops = new Set<string>()
++  if (diagram.direction === "TB" || diagram.direction === "TD") {
++    for (const edge of diagram.edges) {
++      const id = itemByEndpoint.get(edge.from)
++      if (id && id === itemByEndpoint.get(edge.to) && isVerticalReturn(edge, nodeBounds)) loops.add(id)
++    }
++  }
+   for (const rank of rankKeys) {
+     const rankItems = itemsByRank
+       .get(rank)!
+-      .toSorted((a, b) => (horizontal ? a.bounds.top - b.bounds.top : a.bounds.left - b.bounds.left))
++      .toSorted((a, b) => Number(loops.has(b.id)) - Number(loops.has(a.id)) ||
++        (horizontal ? a.bounds.top - b.bounds.top : a.bounds.left - b.bounds.left))
+     let crossCursor: number | undefined
+@@ -1294,1 +1303,7 @@
++function isVerticalReturn(edge: FlowchartEdge, bounds: Map<string, FlowchartNodeBounds>) {
++  const a = bounds.get(edge.from)
++  const b = bounds.get(edge.to)
++  return !edge.orderOnly && !edge.label && a && b && a.centerX === b.centerX && a.centerY > b.centerY
++}
++
+ function layoutFlowchartWithDirection(
+@@ -1362,3 +1377,12 @@
+     }
+-    routes = route(subgraphBounds)
++    // 分组后保留已经贴近节点的组内回路，否则全图左侧的绕行会反过来撑宽组框。
++    const local = new Map<FlowchartEdge, FlowchartEdgeRoute>()
++    if (direction === "TB" || direction === "TD") {
++      for (const r of routes) {
++        if (!isVerticalReturn(r.edge, bounds)) continue
++        if (subgraphs.some(g => g.nodeIds.includes(r.edge.from) && g.nodeIds.includes(r.edge.to)))
++          local.set(r.edge, r)
++      }
++    }
++    routes = route(subgraphBounds, memberDiagram, local)
+     subgraphBounds = layoutSubgraphs(diagram, bounds, routes)

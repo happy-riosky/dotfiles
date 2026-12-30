@@ -1,0 +1,10 @@
+{
+  "primary": "{{base05}}",
+  "text": "{{base05}}",
+  "muted": "{{base03}}",
+  "secondary": "{{base0C}}",
+  "group": "{{base0E}}",
+  "warning": "{{base08}}",
+  "request": "{{base0B}}",
+  "response": "{{base09}}"
+}

@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+dest="${XDG_DATA_HOME:-$HOME/.local/share}/yazi/merman"
+src=$(mktemp -d)
+trap 'rm -rf "$src"' EXIT
+curl -fsSL https://codeload.github.com/anomalyco/opencode/tar.gz/refs/tags/v2.3.2 |
+  tar -xz -C "$src" --strip-components=3 opencode-2.3.2/packages/merman/src
+
+npm install --prefix "$dest" --no-audit --no-fund \
+  @opentui/core@0.8.4 entities@7.0.1 string-width@7.2.0 esbuild@0.28.2
+
+# 只在临时源码中导出 TUI 创建组件之前的布局结果。
+patch -d "$src" -p1 < "$(dirname "$0")/merman-layout.patch"
+printf '\nexport { prepareDiagram }\n' >> "$src/src/markdown.ts"
+cp "$(dirname "$0")/yazi-merman.mjs" "$src/src/preview.mjs"
+NODE_PATH="$dest/node_modules" "$dest/node_modules/.bin/esbuild" "$src/src/preview.mjs" \
+  --bundle --platform=node --format=esm --external:@opentui/core --outfile="$dest/preview.mjs"

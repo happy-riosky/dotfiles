@@ -28,6 +28,10 @@ prepend_rules = [
 url = "*.{md,markdown}"
 run = 'piper -- CLICOLOR_FORCE=1 "$HOME/.config/yazi/scripts/md-preview.sh" $w $t "$1"'
 
+[[plugin.prepend_previewers]]
+url = "*.mmd"
+run = "mermaid"
+
 [[plugin.prepend_spotters]]
 mime = "*"
 run = "file-info"

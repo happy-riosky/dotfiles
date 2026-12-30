@@ -301,3 +301,26 @@ assert(WC_ARGV == nil, "wc not invoked for non-text mime")
 assert(not has_row("Counts"), "no counts section for non-text mime")
 assert(not has_row("  Size:"), "no size row for directories")
 assert(spot_value("  Mimetype:") == "image/png", "non-text files still render base and plugins sections")
+
+ya.sync = function(fn) return fn end
+ya.clamp = function(lo, x, hi) return math.max(lo, math.min(x, hi)) end
+local mermaid = dofile("home/.config/yazi/plugins/mermaid.yazi/main.lua")
+local state = { path = "/tmp/a & b.mmd", x = 0, limit = 17 }
+cx = { active = { current = { hovered = { path = state.path, url = state.path } } } }
+local updates = 0
+ya.emit = function(action, args)
+	assert(action == "peek" and args.force and args.only_if == state.path)
+	assert(args[1] == nil, "preserve vertical position")
+	updates = updates + 1
+end
+local function pan(step) mermaid.entry(state, { args = { tostring(step) } }) end
+pan(-12)
+pan(12)
+pan(12)
+pan(12)
+assert(state.x == 17 and updates == 2, "stop at the last column without redundant redraws")
+pan(-12)
+assert(state.x == 5 and updates == 3, "pan back from the right edge")
+cx.active.current.hovered.path = "/tmp/other.md"
+pan(-12)
+assert(updates == 3, "ignore other previews")
