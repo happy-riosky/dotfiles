@@ -5,7 +5,8 @@ from rich.text import Text
 from textual import events
 from textual.app import App, ComposeResult
 from textual.binding import Binding
-from textual.containers import Vertical, VerticalScroll
+from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.screen import ModalScreen
 from textual.widgets import Input, OptionList, Static
 from textual.widgets.option_list import Option
 
@@ -95,18 +96,55 @@ class ResumeApp(App[str], inherit_bindings=False):
         self.exit(event.option.id)
 
 
+class CommandHelp(ModalScreen):
+    CSS = """
+    CommandHelp { align: center middle; }
+    CommandHelp VerticalScroll { width: 100%; max-width: 40; height: auto;
+                                 max-height: 100%; border: round $primary;
+                                 background: $surface; scrollbar-size-vertical: 1; }
+    """
+    BINDINGS = [Binding("escape,question_mark", "dismiss", "Close", priority=True)]
+
+    def __init__(self, board_name):
+        super().__init__()
+        self.board_name = board_name
+
+    def compose(self) -> ComposeResult:
+        with VerticalScroll():
+            yield Static(
+                "[b]Commands[/b]\n"
+                "hjkl / arrows  Move cursor\n"
+                "n              Next white piece\n"
+                "Enter          Select / place\n"
+                "i / Esc        Notation / cancel\n"
+                "d              Difficulty\n"
+                f"t              Palette: {self.board_name}\n"
+                "r              Retry engine\n"
+                "\\[ / ]          Move history\n"
+                "z              Immersion\n"
+                "q              Quit\n"
+                "? / Esc        Close help",
+                id="commands",
+            )
+
+
 class ChessApp(App, inherit_bindings=False):
     CSS = """
     #viewport { align: center middle; scrollbar-size-vertical: 1; }
     #layout { layout: horizontal; width: 52; height: auto; }
     #table { width: 26; height: auto; }
-    #history { width: 24; height: 14; margin-left: 2; padding: 0 1;
-               background: $surface; border: round $panel; }
+    #history { width: 24; height: 12; margin: 2 0 0 2; border-top: solid $panel; }
     #layout.compact { layout: vertical; width: 26; }
-    .compact #history { width: 26; height: 3; margin-left: 0; border: none; }
-    #move { border: round $primary; }
+    #layout.immersive { width: 26; }
+    .compact #history { width: 26; height: 3; margin: 0; border: none; }
+    #notation { display: none; overlay: screen; position: absolute; width: 100%; height: 1;
+                background: $primary; color: $background; }
+    #notation-label, #notation-hint { width: auto; height: 1; }
+    #notation-hint { padding-right: 1; max-width: 50%; }
+    #move, #move:focus { width: 1fr; height: 1; padding: 0; border: none;
+                        background: $primary; color: $background; }
     #board { height: 9; }
-    #status, #notice, #keys { height: auto; }
+    #status, #notice { height: auto; }
     """
     BINDINGS = [
         Binding("h,left", "cursor(-1,0)", "Left"),
@@ -121,6 +159,8 @@ class ChessApp(App, inherit_bindings=False):
         Binding("t", "board_palette", "Board palette"),
         Binding("r", "retry", "Retry engine"),
         Binding("q", "quit", "Quit"),
+        Binding("z", "immersion", "Immersion"),
+        Binding("question_mark", "commands", "Commands"),
         Binding("left_square_bracket", "history(-1)", "Older moves"),
         Binding("right_square_bracket", "history(1)", "Newer moves"),
     ]
@@ -140,30 +180,41 @@ class ChessApp(App, inherit_bindings=False):
         self.engine_busy = False
         self.failed_revision = None
         self.history_back = 0
+        self.immersion = 0
+        self.notice_text = ""
 
     def compose(self) -> ComposeResult:
         with VerticalScroll(id="viewport"), Vertical(id="layout"):
             with Vertical(id="table"):
                 yield Static(id="status", markup=False)
                 yield Static(id="board")
-                yield Input(placeholder="SAN/UCI · Esc to cancel", select_on_focus=False, id="move")
-                yield Static(id="keys", markup=False)
                 yield Static(id="notice", markup=False)
             yield Static(id="history", markup=False)
+        with Horizontal(id="notation"):
+            yield Static(" SAN > ", id="notation-label")
+            yield Input(select_on_focus=False, id="move")
+            yield Static(id="notation-hint", markup=False)
 
     def on_mount(self):
-        self.set_layout(self.size.width)
+        self.set_layout(self.size)
         self.notice("")
         self.redraw()
         self.set_interval(0.3, self.refresh_game)
 
     def on_resize(self, event: events.Resize):
         if self.is_mounted:
-            self.set_layout(event.size.width)
+            self.set_layout(event.size)
             self.redraw_history()
 
-    def set_layout(self, width):
-        self.query_one("#layout").set_class(width < 53, "compact")
+    def set_layout(self, size):
+        self.board_screen.query_one("#layout").set_class(size.width < 53, "compact")
+        self.board_screen.query_one("#notation").styles.offset = (0, max(0, size.height - 1))
+        if not self.inserting:
+            self.notation_hint()
+
+    @property
+    def board_screen(self):
+        return self.screen_stack[0]
 
     def redraw(self):
         game = self.game
@@ -176,31 +227,34 @@ class ChessApp(App, inherit_bindings=False):
         last = game.moves[-1] if game.moves else "—"
         mode = "Stockfish" if game.opponent == "engine" else "Agent"
         title = Text()
-        title.append(" TERMCHESS ", style=f"bold {self.palette.background} on {self.palette.primary}")
-        title.append(f" {game.id}\n", style="dim")
-        title.append(f"{mode} / {game.difficulty}\n", style=self.palette.secondary)
         title.append(turn, style=self.palette.error if game.board.is_check() else "bold")
         title.append(f" · Last: {last}", style="dim")
-        self.query_one("#status", Static).update(title)
+        title.append(f"\n{mode} / {game.difficulty}", style=self.palette.secondary)
+        title.append(f"\n{game.id}", style="dim")
+        screen = self.board_screen
+        status = screen.query_one("#status", Static)
+        status.update(title)
+        status.display = self.immersion != 2
+        screen.query_one("#history").display = self.immersion == 0
+        screen.query_one("#layout").set_class(self.immersion != 0, "immersive")
+        self.notice(self.notice_text)
         self.redraw_board()
         self.redraw_history()
-        move_input = self.query_one(Input)
+        move_input = screen.query_one(Input)
         move_input.disabled = not self.inserting
-        move_input.display = self.inserting
-        keys = self.query_one("#keys", Static)
-        keys.display = not self.inserting
-        hints = Text()
-        board_name = BOARD_PALETTES[self.board_palette_index][0]
-        for key, label in (("hjkl", " Move "), ("n", " Next "), ("↵", " Pick\n"), ("i", " SAN "),
-                           ("d", " Lv "), ("t", f" {board_name} "), ("q", " Quit")):
-            hints.append(key, style=f"bold {self.palette.primary}")
-            hints.append(label, style="dim")
-        keys.update(hints)
+        screen.query_one("#notation").display = self.inserting
         if self.inserting and not move_input.has_focus:
             move_input.focus()
 
+    def action_immersion(self):
+        self.immersion = (self.immersion + 1) % 3
+        self.redraw()
+
+    def action_commands(self):
+        self.push_screen(CommandHelp(BOARD_PALETTES[self.board_palette_index][0]))
+
     def redraw_board(self):
-        self.query_one("#board", Static).update(draw_board(
+        self.board_screen.query_one("#board", Static).update(draw_board(
             self.game.board, self.unicode, palette=BOARD_PALETTES[self.board_palette_index],
             check_color=self.palette.error,
             cursor=None if self.inserting else self.cursor, selected=self.selected,
@@ -211,7 +265,7 @@ class ChessApp(App, inherit_bindings=False):
         self.redraw()
 
     def history_rows(self):
-        return 2 if self.query_one("#layout").has_class("compact") else 11
+        return 2 if self.board_screen.query_one("#layout").has_class("compact") else 9
 
     def redraw_history(self):
         moves = self.game.moves
@@ -223,6 +277,8 @@ class ChessApp(App, inherit_bindings=False):
         text.stylize(f"bold {self.palette.primary}")
         if turns > rows:
             text.append("  [ ]", style="dim")
+        if not self.board_screen.query_one("#layout").has_class("compact"):
+            text.append("\n     White   Black", style="dim")
         if not moves:
             text.append("\nNo moves yet", style="dim")
         for turn in range(max(0, end - rows), end):
@@ -231,13 +287,15 @@ class ChessApp(App, inherit_bindings=False):
             for ply, move in enumerate(moves[index:index + 2], start=index):
                 style = f"bold {self.palette.primary}" if ply == len(moves) - 1 else ""
                 text.append(f"{move:<8}" if ply == index else move, style=style)
-        self.query_one("#history", Static).update(text)
+        self.board_screen.query_one("#history", Static).update(text)
 
     def action_history(self, direction):
         self.history_back = max(0, self.history_back - direction * self.history_rows())
         self.redraw_history()
 
     def check_action(self, action, parameters):
+        if isinstance(self.screen, CommandHelp):
+            return False
         if self.inserting and action != "normal":
             return False
         return True
@@ -256,7 +314,7 @@ class ChessApp(App, inherit_bindings=False):
     def action_normal(self):
         self.inserting = False
         self.selected = None
-        self.query_one(Input).value = ""
+        self.board_screen.query_one(Input).value = ""
         self.notice("")
         self.redraw()
 
@@ -265,7 +323,12 @@ class ChessApp(App, inherit_bindings=False):
             return
         self.inserting = True
         self.selected = None
+        self.notation_hint()
         self.redraw()
+
+    def notation_hint(self, message=None):
+        hint = message or ("Enter submit · Esc cancel" if self.size.width >= 53 else "Enter · Esc")
+        self.board_screen.query_one("#notation-hint", Static).update(Text(hint, no_wrap=True, overflow="crop"))
 
     def action_select_square(self):
         board = self.game.board
@@ -281,16 +344,17 @@ class ChessApp(App, inherit_bindings=False):
             move = chess.Move(self.selected, self.cursor)
             if chess.Move(self.selected, self.cursor, promotion=chess.QUEEN) in board.legal_moves:
                 self.action_insert()
-                entry = self.query_one(Input)
+                entry = self.board_screen.query_one(Input)
                 entry.value = move.uci()
                 entry.cursor_position = len(entry.value)
-                self.notice("Promotion: append q/r/b/n")
+                self.notation_hint("Promote: q/r/b/n" if self.size.width >= 53 else "q/r/b/n")
             else:
                 self.submit_move(move.uci())
 
     def notice(self, text):
-        notice = self.query_one("#notice", Static)
-        notice.display = bool(text)
+        self.notice_text = text
+        notice = self.board_screen.query_one("#notice", Static)
+        notice.display = bool(text) and self.immersion != 2
         notice.update(text)
 
     def refresh_game(self):
@@ -304,7 +368,7 @@ class ChessApp(App, inherit_bindings=False):
                 self.inserting = False
                 self.selected = None
                 self.history_back = 0
-                self.query_one(Input).value = ""
+                self.board_screen.query_one(Input).value = ""
             self.game = latest
             self.notice("")
             self.redraw()
@@ -336,7 +400,10 @@ class ChessApp(App, inherit_bindings=False):
             self.store.move(self.game.id, "white", self.game.revision, notation)
         except (GameError, sqlite3.Error) as error:
             self.refresh_game()
-            self.notice(str(error))
+            if self.inserting:
+                self.notation_hint("Illegal move" if getattr(error, "code", None) == "illegal_move" else str(error))
+            else:
+                self.notice(str(error))
         else:
             self.refresh_game()
 

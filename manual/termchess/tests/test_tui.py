@@ -187,7 +187,6 @@ for line in sys.stdin:
         app = ChessApp(self.store, game)
         async with app.run_test(size=(28, 17)) as pilot:
             board = app.query_one("#board", Static)
-            keys = app.query_one("#keys", Static)
             ui_theme = app.theme
             for name, light, dark in (
                 ("Walnut", "#b19b80", "#716057"),
@@ -197,13 +196,52 @@ for line in sys.stdin:
             ):
                 colors = (Style.parse(str(span.style)).bgcolor for span in board.render().spans)
                 backgrounds = {color.triplet for color in colors if color is not None}
-                self.assertIn(name, keys.render().plain)
-                self.assertLessEqual(max(map(cell_len, keys.render().plain.splitlines())), 26)
+                await pilot.press("?")
+                self.assertIn(name, app.screen.query_one("#commands", Static).render().plain)
+                await pilot.press("escape")
                 self.assertIn(Color.parse(light).triplet, backgrounds)
                 self.assertIn(Color.parse(dark).triplet, backgrounds)
                 await pilot.press("t")
             self.assertEqual(app.theme, ui_theme)
             self.assertEqual(self.store.get(game.id).revision, 0)
+
+    async def test_zen_cycles_layout_and_help_does_not_clear_selection(self):
+        app = ChessApp(self.store, self.store.new("agent"))
+        async with app.run_test(size=(80, 32)) as pilot:
+            self.assertFalse(app.query("#keys"))
+            history = app.query_one("#history")
+            status = app.query_one("#status")
+            layout = app.query_one("#layout")
+            self.assertEqual(layout.region.width, 52)
+            await pilot.press("enter", "z")
+            self.assertEqual((history.display, status.display, layout.region.width), (False, True, 26))
+            await pilot.press("z", "?")
+            self.assertIn("Immersion", app.screen.query_one("#commands", Static).render().plain)
+            await pilot.press("escape")
+            self.assertEqual(app.selected, chess.E2)
+            self.assertEqual((history.display, status.display, layout.region.height), (False, False, 9))
+            await pilot.press("z")
+            self.assertEqual((history.display, status.display, layout.region.width), (True, True, 52))
+
+    async def test_notation_overlay_keeps_layout_fixed_and_preserves_invalid_input(self):
+        for size in ((74, 19), (30, 16)):
+            with self.subTest(size=size):
+                app = ChessApp(self.store, self.store.new("agent"))
+                async with app.run_test(size=size) as pilot:
+                    def regions():
+                        return [app.query_one(selector).region for selector in ("#status", "#board", "#history")]
+
+                    before = regions()
+                    bar = app.query_one("#notation")
+                    self.assertFalse(bar.display)
+                    await pilot.press("i", "e", "5", "enter")
+                    self.assertEqual(regions(), before)
+                    self.assertEqual(bar.region.y, size[1] - 1)
+                    self.assertEqual(app.query_one(Input).value, "e5")
+                    self.assertIn("Illegal move", app.query_one("#notation-hint", Static).render().plain)
+                    await pilot.press("escape")
+                    self.assertEqual(regions(), before)
+                    self.assertFalse(bar.display)
 
     async def test_tinty_palette_and_accent_are_loaded_at_startup(self):
         root = self.engine.parent
