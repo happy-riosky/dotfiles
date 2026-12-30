@@ -1,0 +1,16 @@
+[project]
+name = "termchess"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["python-chess>=1.999", "rich>=14", "textual>=8,<9"]
+
+[project.scripts]
+termchess = "termchess.__main__:main"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.coverage.run]
+source = ["termchess"]
+patch = ["subprocess"]

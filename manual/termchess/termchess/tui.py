@@ -1,0 +1,354 @@
+import sqlite3
+
+import chess
+from rich.text import Text
+from textual import events
+from textual.app import App, ComposeResult
+from textual.binding import Binding
+from textual.containers import Vertical, VerticalScroll
+from textual.widgets import Input, OptionList, Static
+from textual.widgets.option_list import Option
+
+from .engine import suggest
+from .game import LEVELS, Game, GameError, Store
+from .palette import BOARD_PALETTES, FRAPPE, load_theme
+
+NERD = dict(zip("knpqrb", "\U000f0857\U000f0858\U000f0859\U000f085a\U000f085b\U000f085c"))
+UNICODE = dict(zip("KQRBNPkqrbnp", "♔♕♖♗♘♙♚♛♜♝♞♟"))
+
+
+def draw_board(board, unicode=False, *, palette=BOARD_PALETTES[0], check_color=FRAPPE["08"],
+               cursor=None, selected=None):
+    _, light, dark, accent, selected_bg, move_bg = palette
+    last = board.peek() if board.move_stack else None
+    changed = {last.from_square, last.to_square} if last else set()
+    checked = board.king(board.turn) if board.is_check() else None
+    out = Text(no_wrap=True)
+    for rank in range(7, -1, -1):
+        out.append(f"{rank + 1} ", style="dim")
+        for file in range(8):
+            square = chess.square(file, rank)
+            piece = board.piece_at(square)
+            glyph = " "
+            if piece:
+                glyph = UNICODE[piece.symbol()] if unicode else NERD[piece.symbol().lower()]
+            bg = light if (rank + file) % 2 else dark
+            if square == selected:
+                bg = selected_bg
+            elif square in changed:
+                bg = move_bg
+            fg = "#fffbf1" if piece and piece.color else "#141822"
+            if square == cursor:
+                left, right = "[", "]"
+            elif square == checked:
+                left, right = "▏", "▕"
+            else:
+                left, right = " ", " "
+            marker = check_color if square == checked else "#ffffff" if square == cursor else accent
+            out.append(left, style=f"{marker} on {bg}")
+            out.append(glyph, style=f"{fg} on {bg}")
+            out.append(right, style=f"{marker} on {bg}")
+        out.append("\n")
+    out.append("   " + "  ".join("abcdefgh"), style="dim")
+    return out
+
+
+class ResumeApp(App[str], inherit_bindings=False):
+    CSS = """
+    Screen { align: center middle; }
+    Vertical { width: 100%; max-width: 52; height: auto; max-height: 100%; }
+    OptionList { height: auto; max-height: 80vh; border: round $primary; }
+    """
+    BINDINGS = [
+        Binding("j", "next_save", "Next"),
+        Binding("k", "previous_save", "Previous"),
+        Binding("q,escape", "quit", "Cancel"),
+    ]
+
+    def __init__(self, games: list[Game]):
+        super().__init__()
+        self.games = games
+        theme = load_theme()
+        self.register_theme(theme)
+        self.theme = theme.name
+
+    def compose(self) -> ComposeResult:
+        with Vertical():
+            yield Static("Saved games")
+            options = []
+            for game in self.games:
+                summary = game.summary()
+                state = summary["result"] or f"{game.turn.title()} to move"
+                last = summary["last_move"] or "—"
+                label = Text(f"{game.id} · {game.opponent}\n{game.difficulty} · {state}\nLast: {last}")
+                options.append(Option(label, id=game.id))
+            yield OptionList(*options)
+            yield Static("j/k Move · Enter Open · q Cancel")
+
+    def action_next_save(self):
+        self.query_one(OptionList).action_cursor_down()
+
+    def action_previous_save(self):
+        self.query_one(OptionList).action_cursor_up()
+
+    def on_option_list_option_selected(self, event: OptionList.OptionSelected):
+        self.exit(event.option.id)
+
+
+class ChessApp(App, inherit_bindings=False):
+    CSS = """
+    #viewport { align: center middle; scrollbar-size-vertical: 1; }
+    #layout { layout: horizontal; width: 52; height: auto; }
+    #table { width: 26; height: auto; }
+    #history { width: 24; height: 14; margin-left: 2; padding: 0 1;
+               background: $surface; border: round $panel; }
+    #layout.compact { layout: vertical; width: 26; }
+    .compact #history { width: 26; height: 3; margin-left: 0; border: none; }
+    #move { border: round $primary; }
+    #board { height: 9; }
+    #status, #notice, #keys { height: auto; }
+    """
+    BINDINGS = [
+        Binding("h,left", "cursor(-1,0)", "Left"),
+        Binding("j,down", "cursor(0,-1)", "Down"),
+        Binding("k,up", "cursor(0,1)", "Up"),
+        Binding("l,right", "cursor(1,0)", "Right"),
+        Binding("n", "next_piece", "Next white piece"),
+        Binding("enter", "select_square", "Select"),
+        Binding("escape", "normal", "Normal", priority=True),
+        Binding("i", "insert", "Enter notation"),
+        Binding("d", "difficulty", "Difficulty"),
+        Binding("t", "board_palette", "Board palette"),
+        Binding("r", "retry", "Retry engine"),
+        Binding("q", "quit", "Quit"),
+        Binding("left_square_bracket", "history(-1)", "Older moves"),
+        Binding("right_square_bracket", "history(1)", "Newer moves"),
+    ]
+
+    def __init__(self, store: Store, game: Game, *, unicode=False):
+        super().__init__()
+        self.store = store
+        self.game = game
+        self.unicode = unicode
+        self.palette = load_theme()
+        self.register_theme(self.palette)
+        self.theme = self.palette.name
+        self.board_palette_index = 0
+        self.cursor = chess.E2
+        self.selected = None
+        self.inserting = False
+        self.engine_busy = False
+        self.failed_revision = None
+        self.history_back = 0
+
+    def compose(self) -> ComposeResult:
+        with VerticalScroll(id="viewport"), Vertical(id="layout"):
+            with Vertical(id="table"):
+                yield Static(id="status", markup=False)
+                yield Static(id="board")
+                yield Input(placeholder="SAN/UCI · Esc to cancel", select_on_focus=False, id="move")
+                yield Static(id="keys", markup=False)
+                yield Static(id="notice", markup=False)
+            yield Static(id="history", markup=False)
+
+    def on_mount(self):
+        self.set_layout(self.size.width)
+        self.notice("")
+        self.redraw()
+        self.set_interval(0.3, self.refresh_game)
+
+    def on_resize(self, event: events.Resize):
+        if self.is_mounted:
+            self.set_layout(event.size.width)
+            self.redraw_history()
+
+    def set_layout(self, width):
+        self.query_one("#layout").set_class(width < 53, "compact")
+
+    def redraw(self):
+        game = self.game
+        outcome = game.board.outcome()
+        turn = f"{game.turn.title()} to move"
+        if outcome:
+            turn = f"{outcome.result()} · {outcome.termination.name.lower().replace('_', ' ')}"
+        elif game.board.is_check():
+            turn += " · check"
+        last = game.moves[-1] if game.moves else "—"
+        mode = "Stockfish" if game.opponent == "engine" else "Agent"
+        title = Text()
+        title.append(" TERMCHESS ", style=f"bold {self.palette.background} on {self.palette.primary}")
+        title.append(f" {game.id}\n", style="dim")
+        title.append(f"{mode} / {game.difficulty}\n", style=self.palette.secondary)
+        title.append(turn, style=self.palette.error if game.board.is_check() else "bold")
+        title.append(f" · Last: {last}", style="dim")
+        self.query_one("#status", Static).update(title)
+        self.redraw_board()
+        self.redraw_history()
+        move_input = self.query_one(Input)
+        move_input.disabled = not self.inserting
+        move_input.display = self.inserting
+        keys = self.query_one("#keys", Static)
+        keys.display = not self.inserting
+        hints = Text()
+        board_name = BOARD_PALETTES[self.board_palette_index][0]
+        for key, label in (("hjkl", " Move "), ("n", " Next "), ("↵", " Pick\n"), ("i", " SAN "),
+                           ("d", " Lv "), ("t", f" {board_name} "), ("q", " Quit")):
+            hints.append(key, style=f"bold {self.palette.primary}")
+            hints.append(label, style="dim")
+        keys.update(hints)
+        if self.inserting and not move_input.has_focus:
+            move_input.focus()
+
+    def redraw_board(self):
+        self.query_one("#board", Static).update(draw_board(
+            self.game.board, self.unicode, palette=BOARD_PALETTES[self.board_palette_index],
+            check_color=self.palette.error,
+            cursor=None if self.inserting else self.cursor, selected=self.selected,
+        ))
+
+    def action_board_palette(self):
+        self.board_palette_index = (self.board_palette_index + 1) % len(BOARD_PALETTES)
+        self.redraw()
+
+    def history_rows(self):
+        return 2 if self.query_one("#layout").has_class("compact") else 11
+
+    def redraw_history(self):
+        moves = self.game.moves
+        rows = self.history_rows()
+        turns = (len(moves) + 1) // 2
+        self.history_back = min(self.history_back, max(0, turns - rows))
+        end = turns - self.history_back
+        text = Text("Move history", no_wrap=True, overflow="crop")
+        text.stylize(f"bold {self.palette.primary}")
+        if turns > rows:
+            text.append("  [ ]", style="dim")
+        if not moves:
+            text.append("\nNo moves yet", style="dim")
+        for turn in range(max(0, end - rows), end):
+            index = turn * 2
+            text.append(f"\n{turn + 1:>3}. ", style="dim")
+            for ply, move in enumerate(moves[index:index + 2], start=index):
+                style = f"bold {self.palette.primary}" if ply == len(moves) - 1 else ""
+                text.append(f"{move:<8}" if ply == index else move, style=style)
+        self.query_one("#history", Static).update(text)
+
+    def action_history(self, direction):
+        self.history_back = max(0, self.history_back - direction * self.history_rows())
+        self.redraw_history()
+
+    def check_action(self, action, parameters):
+        if self.inserting and action != "normal":
+            return False
+        return True
+
+    def action_cursor(self, dx, dy):
+        file = min(7, max(0, chess.square_file(self.cursor) + dx))
+        rank = min(7, max(0, chess.square_rank(self.cursor) + dy))
+        self.cursor = chess.square(file, rank)
+        self.redraw_board()
+
+    def action_next_piece(self):
+        pieces = list(chess.scan_forward(self.game.board.occupied_co[chess.WHITE]))
+        self.cursor = next((square for square in pieces if square > self.cursor), pieces[0])
+        self.redraw_board()
+
+    def action_normal(self):
+        self.inserting = False
+        self.selected = None
+        self.query_one(Input).value = ""
+        self.notice("")
+        self.redraw()
+
+    def action_insert(self):
+        if self.game.turn != "white" or self.game.board.outcome():
+            return
+        self.inserting = True
+        self.selected = None
+        self.redraw()
+
+    def action_select_square(self):
+        board = self.game.board
+        if self.game.turn != "white" or board.outcome():
+            return
+        if self.cursor == self.selected:
+            self.action_normal()
+        elif board.color_at(self.cursor) == chess.WHITE:
+            self.selected = self.cursor
+            self.notice("")
+            self.redraw_board()
+        elif self.selected is not None:
+            move = chess.Move(self.selected, self.cursor)
+            if chess.Move(self.selected, self.cursor, promotion=chess.QUEEN) in board.legal_moves:
+                self.action_insert()
+                entry = self.query_one(Input)
+                entry.value = move.uci()
+                entry.cursor_position = len(entry.value)
+                self.notice("Promotion: append q/r/b/n")
+            else:
+                self.submit_move(move.uci())
+
+    def notice(self, text):
+        notice = self.query_one("#notice", Static)
+        notice.display = bool(text)
+        notice.update(text)
+
+    def refresh_game(self):
+        try:
+            latest = self.store.get(self.game.id, after=self.game.revision)
+        except (GameError, sqlite3.Error) as error:
+            self.notice(str(error))
+            return
+        if latest:
+            if latest.moves != self.game.moves:
+                self.inserting = False
+                self.selected = None
+                self.history_back = 0
+                self.query_one(Input).value = ""
+            self.game = latest
+            self.notice("")
+            self.redraw()
+        game = self.game
+        if (game.opponent == "engine" and game.turn == "black" and not game.board.outcome()
+                and not self.engine_busy and self.failed_revision != game.revision):
+            self.engine_busy = True
+            self.notice("Stockfish is thinking…")
+            self.run_worker(self.engine_reply(game))
+
+    async def engine_reply(self, game):
+        try:
+            move = await suggest(game)
+            self.store.move(game.id, "black", game.revision, move.uci(), engine=True)
+        except (GameError, sqlite3.Error) as error:
+            if getattr(error, "code", None) != "stale_revision":
+                self.failed_revision = game.revision
+                self.notice(f"{error} (r to retry)")
+        finally:
+            self.engine_busy = False
+        self.refresh_game()
+
+    def on_input_submitted(self, event: Input.Submitted):
+        if event.value.strip():
+            self.submit_move(event.value)
+
+    def submit_move(self, notation):
+        try:
+            self.store.move(self.game.id, "white", self.game.revision, notation)
+        except (GameError, sqlite3.Error) as error:
+            self.refresh_game()
+            self.notice(str(error))
+        else:
+            self.refresh_game()
+
+    def action_difficulty(self):
+        levels = (*LEVELS, "free") if self.game.opponent == "agent" else LEVELS
+        next_level = levels[(levels.index(self.game.difficulty) + 1) % len(levels)]
+        try:
+            self.store.difficulty(self.game.id, self.game.revision, next_level)
+            self.refresh_game()
+        except (GameError, sqlite3.Error) as error:
+            self.notice(str(error))
+
+    def action_retry(self):
+        self.failed_revision = None
+        self.refresh_game()
