@@ -12,10 +12,13 @@ image_quality = 90
 [opener]
 zed = [{ run = 'zed %s', desc = "Zed", for = "macos" }]
 browser = [{ run = '"$HOME/.config/yazi/scripts/open-browser.sh" %s', desc = "Browser", for = "macos" }]
+mermaid_image = [{ run = 'python3 "${XDG_CONFIG_HOME:-$HOME/.config}/yazi/scripts/mermaid-image.py" %s1', desc = "Mermaid Preview (Local)" }]
+mermaid_live = [{ run = 'python3 "${XDG_CONFIG_HOME:-$HOME/.config}/yazi/scripts/mermaid-image.py" --live %s1', desc = "Mermaid Live (Online)", block = true }]
 
 [open]
 prepend_rules = [
 	{ mime = "folder/*",  use = ["edit", "zed", "open", "reveal"] },
+	{ url = "*.mmd",     use = ["edit", "mermaid_image", "mermaid_live", "zed", "browser", "reveal"] },
 	{ mime = "text/*",    use = ["edit", "zed", "browser", "reveal"] },
 	{ mime = "application/{json,ndjson,javascript,wine-extension-ini}", use = ["edit", "zed", "reveal"] },
 	{ mime = "image/*",   use = ["open", "zed", "reveal"] },
