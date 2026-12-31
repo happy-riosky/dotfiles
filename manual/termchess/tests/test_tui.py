@@ -91,6 +91,35 @@ for line in sys.stdin:
             await self.wait_for_revision(game, 2)
             self.assertEqual(self.store.get(game.id).moves, ["e4", "e5"])
 
+    async def test_engine_thinking_does_not_move_board_or_history(self):
+        for size in ((74, 19), (30, 16)):
+            with self.subTest(size=size):
+                game = self.store.new("engine")
+                app = ChessApp(self.store, game)
+                ready = asyncio.Event()
+                release = asyncio.Event()
+
+                async def reply(_game):
+                    ready.set()
+                    await release.wait()
+                    return chess.Move.from_uci("e7e5")
+
+                with patch("termchess.tui.suggest", reply):
+                    async with app.run_test(size=size) as pilot:
+                        status = app.query_one("#status", Static)
+                        widgets = [status, app.query_one("#board"), app.query_one("#history")]
+                        before = [widget.region for widget in widgets]
+                        await self.play_e4(app, pilot)
+                        await asyncio.wait_for(ready.wait(), 3)
+                        await pilot.pause()
+                        self.assertEqual([widget.region for widget in widgets], before)
+                        self.assertIn("Stockfish thinking", status.render().plain)
+                        release.set()
+                        await self.wait_for_revision(game, 2)
+                        await pilot.pause()
+                        self.assertEqual([widget.region for widget in widgets], before)
+                        self.assertIn("White to move", status.render().plain)
+
     async def test_engine_opens_for_white_and_black_can_play_on_flipped_board(self):
         game = self.store.new("engine", player_side="black")
         app = ChessApp(self.store, self.store.get(game.id), unicode=True)
@@ -273,6 +302,20 @@ for line in sys.stdin:
             self.assertEqual((history.display, status.display, layout.region.height), (False, False, 9))
             await pilot.press("z")
             self.assertEqual((history.display, status.display, layout.region.width), (True, True, 52))
+
+    async def test_illegal_board_move_keeps_layout_fixed(self):
+        app = ChessApp(self.store, self.store.new("agent"))
+        async with app.run_test(size=(30, 16)) as pilot:
+            status = app.query_one("#status", Static)
+            widgets = [status, app.query_one("#board"), app.query_one("#history")]
+            before = [widget.region for widget in widgets]
+            await pilot.press("enter", "k", "k", "k", "enter")
+            self.assertEqual([widget.region for widget in widgets], before)
+            self.assertIn("Illegal move", status.render().plain)
+            self.assertEqual(app.selected, chess.E2)
+            await pilot.press("escape")
+            self.assertEqual([widget.region for widget in widgets], before)
+            self.assertIn("White to move", status.render().plain)
 
     async def test_notation_overlay_keeps_layout_fixed_and_preserves_invalid_input(self):
         for size in ((74, 19), (30, 16), (30, 12)):

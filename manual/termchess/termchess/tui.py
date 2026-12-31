@@ -187,7 +187,6 @@ class ChessApp(App, inherit_bindings=False):
                         background: $surface; color: $foreground; }
     #board { height: 9; }
     #status { height: 2; margin-bottom: 1; background: $surface; }
-    #notice { height: auto; }
     """
     BINDINGS = [
         Binding("h,left", "cursor(-1,0)", "Left"),
@@ -232,7 +231,6 @@ class ChessApp(App, inherit_bindings=False):
             with Vertical(id="body"):
                 with Vertical(id="table"):
                     yield Static(id="board")
-                    yield Static(id="notice", markup=False)
                 with Vertical(id="ledger"):
                     yield Static(id="history", markup=False)
                     yield Static(id="ledger-end")
@@ -243,7 +241,6 @@ class ChessApp(App, inherit_bindings=False):
 
     def on_mount(self):
         self.set_layout(self.size)
-        self.notice("")
         self.redraw()
         self.set_interval(0.3, self.refresh_game)
 
@@ -259,7 +256,7 @@ class ChessApp(App, inherit_bindings=False):
     def board_screen(self):
         return self.screen_stack[0]
 
-    def redraw(self):
+    def redraw_status(self):
         game = self.game
         outcome = game.board.outcome()
         turn = f"{game.turn.title()} to move"
@@ -267,6 +264,8 @@ class ChessApp(App, inherit_bindings=False):
             turn = f"{outcome.result()} · {outcome.termination.name.lower().replace('_', ' ')}"
         elif game.board.is_check():
             turn += " · check"
+        if self.engine_busy and game.engine_turn and not outcome:
+            turn = "Stockfish thinking…" + (" · check" if game.board.is_check() else "")
         last = game.moves[-1] if game.moves else "—"
         mode = "Stockfish" if game.opponent == "engine" else "Agent"
         screen = self.board_screen
@@ -279,6 +278,9 @@ class ChessApp(App, inherit_bindings=False):
             level = {"beginner": "beg.", "challenge": "chall."}.get(game.difficulty, game.difficulty)
             metadata = f"{mode}/{level}"
         turn_color = self.palette.error if game.board.is_check() and not outcome else self.palette.primary
+        if self.notice_text:
+            turn = self.notice_text
+            turn_color = self.palette.error
         title = Text(turn, style=f"bold {turn_color}", no_wrap=True, overflow="ellipsis")
         latest = f"Last: {last}"
         if self.game.player_side == "black":
@@ -290,10 +292,14 @@ class ChessApp(App, inherit_bindings=False):
         status = screen.query_one("#status", Static)
         status.update(title)
         status.display = self.immersion != 2
+
+    def redraw(self):
+        self.redraw_status()
+        screen = self.board_screen
+        layout = screen.query_one("#layout")
         screen.query_one("#history").display = self.immersion == 0
         screen.query_one("#ledger").display = self.immersion == 0
         layout.set_class(self.immersion != 0, "immersive")
-        self.notice(self.notice_text)
         self.redraw_board()
         self.redraw_history()
         move_input = screen.query_one(Input)
@@ -430,9 +436,7 @@ class ChessApp(App, inherit_bindings=False):
 
     def notice(self, text):
         self.notice_text = text
-        notice = self.board_screen.query_one("#notice", Static)
-        notice.display = bool(text) and self.immersion != 2
-        notice.update(text)
+        self.redraw_status()
 
     def refresh_game(self):
         try:
@@ -453,7 +457,7 @@ class ChessApp(App, inherit_bindings=False):
         if (game.engine_turn and not game.board.outcome()
                 and not self.engine_busy and self.failed_revision != game.revision):
             self.engine_busy = True
-            self.notice("Stockfish is thinking…")
+            self.redraw_status()
             self.run_worker(self.engine_reply(game))
 
     async def engine_reply(self, game):
@@ -463,9 +467,10 @@ class ChessApp(App, inherit_bindings=False):
         except (GameError, sqlite3.Error) as error:
             if getattr(error, "code", None) != "stale_revision":
                 self.failed_revision = game.revision
-                self.notice(f"{error} (r to retry)")
+                self.notice(f"r: retry · {error}")
         finally:
             self.engine_busy = False
+            self.redraw_status()
         self.refresh_game()
 
     def on_input_submitted(self, event: Input.Submitted):
@@ -477,10 +482,11 @@ class ChessApp(App, inherit_bindings=False):
             self.store.move(self.game.id, self.game.player_side, self.game.revision, notation)
         except (GameError, sqlite3.Error) as error:
             self.refresh_game()
+            message = "Illegal move" if getattr(error, "code", None) == "illegal_move" else str(error)
             if self.inserting:
-                self.notation_hint("Illegal move" if getattr(error, "code", None) == "illegal_move" else str(error))
+                self.notation_hint(message)
             else:
-                self.notice(str(error))
+                self.notice(message)
         else:
             self.refresh_game()
 
