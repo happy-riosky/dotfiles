@@ -57,10 +57,15 @@ def draw_board(board, unicode=False, *, palette=BOARD_PALETTES[0], check_color=F
 
 
 class ResumeApp(App[str], inherit_bindings=False):
+    WIDTH = 48
     CSS = """
     Screen { align: center middle; }
-    Vertical { width: 100%; max-width: 52; height: auto; max-height: 100%; }
-    OptionList { height: auto; max-height: 80vh; border: round $primary; }
+    Vertical { width: 100%; max-width: 48; height: auto; max-height: 100%; padding: 0 1; }
+    #save-header { height: 1; color: $primary; }
+    #save-title { width: 1fr; text-style: bold; }
+    #save-count { width: auto; }
+    OptionList { height: auto; max-height: 80vh; border: none; padding: 0;
+                 background: $background; scrollbar-size-vertical: 0; }
     """
     BINDINGS = [
         Binding("j", "next_save", "Next"),
@@ -77,17 +82,46 @@ class ResumeApp(App[str], inherit_bindings=False):
 
     def compose(self) -> ComposeResult:
         with Vertical():
-            yield Static("Saved games")
-            options = []
-            for game in self.games:
-                summary = game.summary()
-                state = summary["result"] or f"{game.turn.title()} to move"
-                last = summary["last_move"] or "—"
-                label = Text(f"{game.id} · {game.opponent}\n{game.difficulty} · {state}\n"
-                             f"You: {game.player_side} · Last: {last}")
-                options.append(Option(label, id=game.id))
-            yield OptionList(*options)
-            yield Static("j/k Move · Enter Open · q Cancel")
+            with Horizontal(id="save-header"):
+                yield Static("Saved games", id="save-title")
+                yield Static(id="save-count")
+            yield OptionList(*(Option(self.save_label(game, self.size.width), id=game.id) for game in self.games))
+
+    def save_label(self, game, width):
+        available = min(width, self.WIDTH) - 2
+        summary = game.summary()
+        opponent = "CPU" if game.opponent == "engine" else "AGT"
+        side = game.player_side[0].upper()
+        last = summary["last_move"] or "—"
+        result = summary["result"]
+        state = result or "In play"
+        wide = f"{game.id}  {opponent} {side}  {state:<7}  Last: {last}"
+        if len(wide) <= available:
+            return Text(wide, no_wrap=True, overflow="crop")
+
+        label = Text(f"{game.id} {side} {last}", no_wrap=True, overflow="crop")
+        for extra in (result, opponent, None if result else "Live"):
+            if extra and len(label) + 1 + len(extra) <= available:
+                label.append(f" {extra}", style="bold" if extra == result else "dim")
+        return label
+
+    def on_resize(self, event: events.Resize):
+        if self.is_mounted:
+            self.update_save_labels(event.size.width)
+
+    def update_save_labels(self, width):
+        options = self.query_one(OptionList)
+        for index, game in enumerate(self.games):
+            options.replace_option_prompt_at_index(index, self.save_label(game, width))
+
+    def on_mount(self):
+        self.update_save_labels(self.size.width)
+        if self.games:
+            self.query_one(OptionList).highlighted = 0
+        self.query_one("#save-count", Static).update(f"{int(bool(self.games))} / {len(self.games)}")
+
+    def on_option_list_option_highlighted(self, event: OptionList.OptionHighlighted):
+        self.query_one("#save-count", Static).update(f"{event.option_index + 1} / {len(self.games)}")
 
     def action_next_save(self):
         self.query_one(OptionList).action_cursor_down()

@@ -10,7 +10,7 @@ import chess
 from rich.cells import cell_len
 from rich.color import Color
 from rich.style import Style
-from textual.widgets import Input, Static
+from textual.widgets import Input, OptionList, Static
 
 from termchess.game import Store
 from termchess.tui import ChessApp, draw_board
@@ -187,6 +187,42 @@ for line in sys.stdin:
             await pilot.press("j", "enter")
         self.assertEqual(app.return_value, first.id)
         self.assertEqual(len(self.store.list()), 2)
+
+    async def test_resume_picker_compact_rows_scroll_without_a_scrollbar(self):
+        from termchess.tui import ResumeApp
+
+        for _ in range(12):
+            self.store.new("engine", player_side="black")
+        games = self.store.list()
+        app = ResumeApp(games)
+        async with app.run_test(size=(28, 10)) as pilot:
+            options = app.query_one(OptionList)
+            line = options.get_option_at_index(0).prompt.plain
+            self.assertIn(games[0].id, line)
+            self.assertNotIn("\n", line)
+            self.assertLessEqual(cell_len(line), options.content_size.width)
+            self.assertEqual(options.styles.scrollbar_size_vertical, 0)
+            await pilot.press(*("j",) * 10)
+            self.assertGreater(options.scroll_offset.y, 0)
+            self.assertEqual(app.query_one("#save-count", Static).render().plain, "11 / 12")
+            await pilot.press("enter")
+        self.assertEqual(app.return_value, games[10].id)
+
+    async def test_resume_picker_keeps_last_move_visible_in_narrow_panes(self):
+        from termchess.tui import ResumeApp
+
+        game = self.store.new("agent")
+        game = self.store.move(game.id, "white", 0, "e4")
+        app = ResumeApp([game, self.store.new("engine")])
+        async with app.run_test(size=(70, 18)) as pilot:
+            options = app.query_one(OptionList)
+            self.assertIn("Last: e4", options.get_option_at_index(0).prompt.plain)
+            self.assertIn("Last: —", options.get_option_at_index(1).prompt.plain)
+            await pilot.resize_terminal(28, 10)
+            line = options.get_option_at_index(0).prompt.plain
+            self.assertIn(game.id, line)
+            self.assertIn("e4", line)
+            self.assertLessEqual(cell_len(line), options.content_size.width)
 
     async def test_insert_mode_keeps_letters_and_escape_returns_to_board(self):
         app = ChessApp(self.store, self.store.new("agent"))
