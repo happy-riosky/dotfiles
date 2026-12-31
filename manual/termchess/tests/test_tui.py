@@ -224,7 +224,7 @@ for line in sys.stdin:
             self.assertEqual((history.display, status.display, layout.region.width), (True, True, 52))
 
     async def test_notation_overlay_keeps_layout_fixed_and_preserves_invalid_input(self):
-        for size in ((74, 19), (30, 16)):
+        for size in ((74, 19), (30, 16), (30, 12)):
             with self.subTest(size=size):
                 app = ChessApp(self.store, self.store.new("agent"))
                 async with app.run_test(size=size) as pilot:
@@ -232,16 +232,32 @@ for line in sys.stdin:
                         return [app.query_one(selector).region for selector in ("#status", "#board", "#history")]
 
                     before = regions()
+                    self.assertEqual(before[1].y - before[0].bottom, 1)
                     bar = app.query_one("#notation")
                     self.assertFalse(bar.display)
                     await pilot.press("i", "e", "5", "enter")
                     self.assertEqual(regions(), before)
-                    self.assertEqual(bar.region.y, size[1] - 1)
+                    self.assertEqual(bar.region.y, min(before[2].bottom, size[1] - 1))
+                    self.assertEqual((bar.region.x, bar.region.width), (before[2].x, before[2].width))
                     self.assertEqual(app.query_one(Input).value, "e5")
                     self.assertIn("Illegal move", app.query_one("#notation-hint", Static).render().plain)
                     await pilot.press("escape")
                     self.assertEqual(regions(), before)
                     self.assertFalse(bar.display)
+
+    async def test_notation_anchors_under_board_when_history_is_hidden(self):
+        app = ChessApp(self.store, self.store.new("agent"))
+        async with app.run_test(size=(74, 19)) as pilot:
+            board = app.query_one("#board")
+            bar = app.query_one("#notation")
+            for _ in range(2):
+                await pilot.press("z")
+                before = board.region
+                await pilot.press("i", "d", "3")
+                self.assertEqual(board.region, before)
+                self.assertEqual((bar.region.x, bar.region.y, bar.region.width),
+                                 (before.x, before.bottom, before.width))
+                await pilot.press("escape")
 
     async def test_tinty_palette_and_accent_are_loaded_at_startup(self):
         root = self.engine.parent
@@ -262,6 +278,8 @@ for line in sys.stdin:
             theme = app.get_theme(app.theme)
             self.assertEqual((theme.background, theme.primary, theme.dark),
                              (palette["00"], palette["0e"], False))
+            self.assertEqual(app.query_one("#status").styles.background.hex.lower(), palette["01"])
+            self.assertEqual(app.query_one("#notation").styles.background.hex.lower(), palette["01"])
 
     async def test_board_promotion_prompts_for_piece(self):
         game = self.store.new("agent")
@@ -297,6 +315,7 @@ for line in sys.stdin:
             history = app.query_one("#history", Static)
             self.assertIn("a6", history.render().plain)
             self.assertNotIn("e4", history.render().plain)
+            self.assertEqual(history.render().plain.splitlines()[0], "Move history")
             await pilot.press("left_square_bracket")
             self.assertIn("e4", history.render().plain)
             await pilot.press("right_square_bracket")

@@ -131,20 +131,26 @@ class CommandHelp(ModalScreen):
 class ChessApp(App, inherit_bindings=False):
     CSS = """
     #viewport { align: center middle; scrollbar-size-vertical: 1; }
-    #layout { layout: horizontal; width: 52; height: auto; }
+    #layout { width: 52; height: auto; }
+    #body { layout: horizontal; height: auto; }
+    .compact #body { layout: vertical; }
     #table { width: 26; height: auto; }
-    #history { width: 24; height: 12; margin: 2 0 0 2; border-top: solid $panel; }
-    #layout.compact { layout: vertical; width: 26; }
-    #layout.immersive { width: 26; }
-    .compact #history { width: 26; height: 3; margin: 0; border: none; }
+    #ledger { width: 24; height: auto; margin-left: 2; }
+    #history { height: 8; }
+    #ledger-end { height: 1; }
+    #layout.compact, #layout.immersive { width: 26; }
+    .compact #ledger { width: 26; margin-left: 0; }
+    .compact #history { height: 3; }
     #notation { display: none; overlay: screen; position: absolute; width: 100%; height: 1;
-                background: $primary; color: $background; }
+                background: $surface; color: $foreground; }
     #notation-label, #notation-hint { width: auto; height: 1; }
-    #notation-hint { padding-right: 1; max-width: 50%; }
+    #notation-label { color: $primary; }
+    #notation-hint { padding-right: 1; max-width: 55%; }
     #move, #move:focus { width: 1fr; height: 1; padding: 0; border: none;
-                        background: $primary; color: $background; }
+                        background: $surface; color: $foreground; }
     #board { height: 9; }
-    #status, #notice { height: auto; }
+    #status { height: 2; margin-bottom: 1; background: $surface; }
+    #notice { height: auto; }
     """
     BINDINGS = [
         Binding("h,left", "cursor(-1,0)", "Left"),
@@ -185,13 +191,16 @@ class ChessApp(App, inherit_bindings=False):
 
     def compose(self) -> ComposeResult:
         with VerticalScroll(id="viewport"), Vertical(id="layout"):
-            with Vertical(id="table"):
-                yield Static(id="status", markup=False)
-                yield Static(id="board")
-                yield Static(id="notice", markup=False)
-            yield Static(id="history", markup=False)
+            yield Static(id="status", markup=False)
+            with Vertical(id="body"):
+                with Vertical(id="table"):
+                    yield Static(id="board")
+                    yield Static(id="notice", markup=False)
+                with Vertical(id="ledger"):
+                    yield Static(id="history", markup=False)
+                    yield Static(id="ledger-end")
         with Horizontal(id="notation"):
-            yield Static(" SAN > ", id="notation-label")
+            yield Static(" SAN › ", id="notation-label")
             yield Input(select_on_focus=False, id="move")
             yield Static(id="notation-hint", markup=False)
 
@@ -204,13 +213,10 @@ class ChessApp(App, inherit_bindings=False):
     def on_resize(self, event: events.Resize):
         if self.is_mounted:
             self.set_layout(event.size)
-            self.redraw_history()
+            self.redraw()
 
     def set_layout(self, size):
         self.board_screen.query_one("#layout").set_class(size.width < 53, "compact")
-        self.board_screen.query_one("#notation").styles.offset = (0, max(0, size.height - 1))
-        if not self.inserting:
-            self.notation_hint()
 
     @property
     def board_screen(self):
@@ -226,25 +232,53 @@ class ChessApp(App, inherit_bindings=False):
             turn += " · check"
         last = game.moves[-1] if game.moves else "—"
         mode = "Stockfish" if game.opponent == "engine" else "Agent"
-        title = Text()
-        title.append(turn, style=self.palette.error if game.board.is_check() else "bold")
-        title.append(f" · Last: {last}", style="dim")
-        title.append(f"\n{mode} / {game.difficulty}", style=self.palette.secondary)
-        title.append(f"\n{game.id}", style="dim")
         screen = self.board_screen
+        layout = screen.query_one("#layout")
+        narrow = layout.has_class("compact") or self.immersion != 0
+        width = 26 if narrow else 52
+        metadata = f"{mode} / {game.difficulty}"
+        if len(metadata) + len(game.id) >= width:
+            mode = "CPU" if game.opponent == "engine" else "Agent"
+            level = {"beginner": "beg.", "challenge": "chall."}.get(game.difficulty, game.difficulty)
+            metadata = f"{mode}/{level}"
+        turn_color = self.palette.error if game.board.is_check() and not outcome else self.palette.primary
+        title = Text(turn, style=f"bold {turn_color}", no_wrap=True, overflow="ellipsis")
+        latest = f"Last: {last}"
+        if len(turn) + len(latest) < width:
+            title.append(latest.rjust(width - len(turn)), style="dim")
+        title.append(f"\n{metadata}", style="dim")
+        title.append(game.id.rjust(width - len(metadata)), style="dim")
         status = screen.query_one("#status", Static)
         status.update(title)
         status.display = self.immersion != 2
         screen.query_one("#history").display = self.immersion == 0
-        screen.query_one("#layout").set_class(self.immersion != 0, "immersive")
+        screen.query_one("#ledger").display = self.immersion == 0
+        layout.set_class(self.immersion != 0, "immersive")
         self.notice(self.notice_text)
         self.redraw_board()
         self.redraw_history()
         move_input = screen.query_one(Input)
         move_input.disabled = not self.inserting
         screen.query_one("#notation").display = self.inserting
-        if self.inserting and not move_input.has_focus:
-            move_input.focus()
+        if self.inserting:
+            self.call_after_refresh(self.place_notation)
+            if not move_input.has_focus:
+                move_input.focus()
+
+    def place_notation(self):
+        if not self.inserting:
+            return
+        screen = self.board_screen
+        if self.immersion:
+            target = screen.query_one("#board").region
+            y = target.bottom
+        else:
+            target = screen.query_one("#ledger-end").region
+            y = target.y
+        # In very short panes, overlay the last visible row instead of shifting the board.
+        bar = screen.query_one("#notation")
+        bar.styles.offset = (target.x, max(0, min(y, self.size.height - 1)))
+        bar.styles.width = target.width
 
     def action_immersion(self):
         self.immersion = (self.immersion + 1) % 3
@@ -265,7 +299,7 @@ class ChessApp(App, inherit_bindings=False):
         self.redraw()
 
     def history_rows(self):
-        return 2 if self.board_screen.query_one("#layout").has_class("compact") else 9
+        return 2 if self.board_screen.query_one("#layout").has_class("compact") else 6
 
     def redraw_history(self):
         moves = self.game.moves
@@ -275,8 +309,6 @@ class ChessApp(App, inherit_bindings=False):
         end = turns - self.history_back
         text = Text("Move history", no_wrap=True, overflow="crop")
         text.stylize(f"bold {self.palette.primary}")
-        if turns > rows:
-            text.append("  [ ]", style="dim")
         if not self.board_screen.query_one("#layout").has_class("compact"):
             text.append("\n     White   Black", style="dim")
         if not moves:
@@ -327,7 +359,7 @@ class ChessApp(App, inherit_bindings=False):
         self.redraw()
 
     def notation_hint(self, message=None):
-        hint = message or ("Enter submit · Esc cancel" if self.size.width >= 53 else "Enter · Esc")
+        hint = message or "↵ · Esc"
         self.board_screen.query_one("#notation-hint", Static).update(Text(hint, no_wrap=True, overflow="crop"))
 
     def action_select_square(self):
@@ -347,7 +379,7 @@ class ChessApp(App, inherit_bindings=False):
                 entry = self.board_screen.query_one(Input)
                 entry.value = move.uci()
                 entry.cursor_position = len(entry.value)
-                self.notation_hint("Promote: q/r/b/n" if self.size.width >= 53 else "q/r/b/n")
+                self.notation_hint("q/r/b/n")
             else:
                 self.submit_move(move.uci())
 
