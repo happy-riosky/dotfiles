@@ -15,6 +15,7 @@ def main():
     new = commands.add_parser("new", help="create a game and print its ID in JSON")
     new.add_argument("--opponent", choices=("engine", "agent"), default="engine")
     new.add_argument("--difficulty", choices=levels)
+    new.add_argument("--side", choices=("white", "black"), default="white", help="your side")
     saved = commands.add_parser("list", help="list saved games, newest created first")
     saved.add_argument("--json", action="store_true", help="emit JSON instead of a human summary")
     tui = commands.add_parser("tui", help="play a new or saved game")
@@ -23,6 +24,7 @@ def main():
     target.add_argument("--resume", action="store_true", help="choose a saved game interactively")
     target.add_argument("--opponent", choices=("engine", "agent"))
     tui.add_argument("--difficulty", choices=levels, help="starting difficulty for a new game")
+    tui.add_argument("--side", choices=("white", "black"), help="your side in a new game (default: white)")
     tui.add_argument("--unicode", action="store_true", help="use standard chess glyphs instead of Nerd Font")
     status = commands.add_parser("status", help="read the game and all legal moves")
     status.add_argument("--json", action="store_true", help="emit JSON instead of a human summary")
@@ -39,18 +41,20 @@ def main():
     args = parser.parse_args()
     if args.command == "tui" and (args.game or args.resume) and args.difficulty:
         tui.error("--difficulty is only for new games; press d for a saved game")
+    if args.command == "tui" and (args.game or args.resume) and args.side:
+        tui.error("--side is only for new games")
 
     try:
         store = Store()
         if args.command == "new":
-            result = {"game": store.new(args.opponent, args.difficulty).id}
+            result = {"game": store.new(args.opponent, args.difficulty, player_side=args.side).id}
         elif args.command == "list":
             result = [game.summary() for game in store.list()]
             if not args.json:
                 for summary in result:
                     state = summary["result"] or f"{summary['turn'].title()} to move"
                     print(f"{summary['game']} · {summary['opponent']}/{summary['difficulty']}"
-                          f" · {state} · Last: {summary['last_move'] or '—'}")
+                          f" · You: {summary['player_side']} · {state} · Last: {summary['last_move'] or '—'}")
                 if not result:
                     print("No saved games.")
                 return 0
@@ -72,7 +76,7 @@ def main():
                 opponent = args.opponent or "engine"
                 if opponent == "engine":
                     engine_path()
-                game = store.new(opponent, args.difficulty)
+                game = store.new(opponent, args.difficulty, player_side=args.side or "white")
             ChessApp(store, game, unicode=args.unicode).run()
             font_option = " --unicode" if args.unicode else ""
             print(f"Resume: termchess tui --game {game.id}{font_option}")

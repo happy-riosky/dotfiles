@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 
 
@@ -30,14 +31,25 @@ class ChessCLI(unittest.TestCase):
         return self.run_cli("status", "--game", game, "--json")
 
     def test_new_ids_are_bare_and_existing_prefixed_saves_still_work(self):
-        self.assertRegex(self.new(), r"^[0-9a-f]{12}$")
         legacy = "aabbccddeeff"
         path = Path(self.env["XDG_STATE_HOME"]) / "termchess/games.sqlite3"
-        with sqlite3.connect(path) as db:
+        path.parent.mkdir()
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute("""CREATE TABLE games (id TEXT PRIMARY KEY, opponent TEXT NOT NULL,
+                       difficulty TEXT NOT NULL, revision INTEGER NOT NULL, history TEXT NOT NULL)""")
             db.execute("INSERT INTO games VALUES (?, 'agent', 'free', 0, '[]')", (f"g_{legacy}",))
-        self.assertEqual(self.run_cli("list", "--json")[0]["game"], legacy)
+        saved = self.run_cli("list", "--json")[0]
+        self.assertEqual((saved["game"], saved["player_side"]), (legacy, "white"))
         self.move(legacy, "white", 0, "e4")
         self.assertEqual(self.status(f"g_{legacy}")["moves"], ["e4"])
+        self.assertRegex(self.new(), r"^[0-9a-f]{12}$")
+
+    def test_black_side_persists_and_engine_white_turn_is_reserved(self):
+        game = self.run_cli("new", "--opponent", "engine", "--side", "black")["game"]
+        state = self.status(game)
+        self.assertEqual((state["player_side"], state["turn"]), ("black", "white"))
+        self.assertEqual(self.move(game, "white", 0, "e4", ok=False)["error"], "engine_turn")
+        self.assertEqual(self.status(game)["revision"], 0)
 
     def test_list_includes_saved_games_newest_first_with_current_state(self):
         self.assertEqual(self.run_cli("list", "--json"), [])

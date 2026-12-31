@@ -19,15 +19,17 @@ UNICODE = dict(zip("KQRBNPkqrbnp", "♔♕♖♗♘♙♚♛♜♝♞♟"))
 
 
 def draw_board(board, unicode=False, *, palette=BOARD_PALETTES[0], check_color=FRAPPE["08"],
-               cursor=None, selected=None):
+               cursor=None, selected=None, flipped=False):
     _, light, dark, accent, selected_bg, move_bg = palette
     last = board.peek() if board.move_stack else None
     changed = {last.from_square, last.to_square} if last else set()
     checked = board.king(board.turn) if board.is_check() else None
     out = Text(no_wrap=True)
-    for rank in range(7, -1, -1):
+    ranks = range(8) if flipped else range(7, -1, -1)
+    files = range(7, -1, -1) if flipped else range(8)
+    for rank in ranks:
         out.append(f"{rank + 1} ", style="dim")
-        for file in range(8):
+        for file in files:
             square = chess.square(file, rank)
             piece = board.piece_at(square)
             glyph = " "
@@ -50,7 +52,7 @@ def draw_board(board, unicode=False, *, palette=BOARD_PALETTES[0], check_color=F
             out.append(glyph, style=f"{fg} on {bg}")
             out.append(right, style=f"{marker} on {bg}")
         out.append("\n")
-    out.append("   " + "  ".join("abcdefgh"), style="dim")
+    out.append("   " + "  ".join(chess.FILE_NAMES[file] for file in files), style="dim")
     return out
 
 
@@ -81,7 +83,8 @@ class ResumeApp(App[str], inherit_bindings=False):
                 summary = game.summary()
                 state = summary["result"] or f"{game.turn.title()} to move"
                 last = summary["last_move"] or "—"
-                label = Text(f"{game.id} · {game.opponent}\n{game.difficulty} · {state}\nLast: {last}")
+                label = Text(f"{game.id} · {game.opponent}\n{game.difficulty} · {state}\n"
+                             f"You: {game.player_side} · Last: {last}")
                 options.append(Option(label, id=game.id))
             yield OptionList(*options)
             yield Static("j/k Move · Enter Open · q Cancel")
@@ -114,7 +117,7 @@ class CommandHelp(ModalScreen):
             yield Static(
                 "[b]Commands[/b]\n"
                 "hjkl / arrows  Move cursor\n"
-                "n              Next white piece\n"
+                "n              Next own piece\n"
                 "Enter          Select / place\n"
                 "i / Esc        Notation / cancel\n"
                 "d              Difficulty\n"
@@ -157,7 +160,7 @@ class ChessApp(App, inherit_bindings=False):
         Binding("j,down", "cursor(0,-1)", "Down"),
         Binding("k,up", "cursor(0,1)", "Up"),
         Binding("l,right", "cursor(1,0)", "Right"),
-        Binding("n", "next_piece", "Next white piece"),
+        Binding("n", "next_piece", "Next own piece"),
         Binding("enter", "select_square", "Select"),
         Binding("escape", "normal", "Normal", priority=True),
         Binding("i", "insert", "Enter notation"),
@@ -180,7 +183,7 @@ class ChessApp(App, inherit_bindings=False):
         self.register_theme(self.palette)
         self.theme = self.palette.name
         self.board_palette_index = 0
-        self.cursor = chess.E2
+        self.cursor = chess.E2 if game.player_side == "white" else chess.E7
         self.selected = None
         self.inserting = False
         self.engine_busy = False
@@ -244,6 +247,8 @@ class ChessApp(App, inherit_bindings=False):
         turn_color = self.palette.error if game.board.is_check() and not outcome else self.palette.primary
         title = Text(turn, style=f"bold {turn_color}", no_wrap=True, overflow="ellipsis")
         latest = f"Last: {last}"
+        if self.game.player_side == "black":
+            latest = "You: Black" if narrow else f"You: Black · {latest}"
         if len(turn) + len(latest) < width:
             title.append(latest.rjust(width - len(turn)), style="dim")
         title.append(f"\n{metadata}", style="dim")
@@ -292,6 +297,7 @@ class ChessApp(App, inherit_bindings=False):
             self.game.board, self.unicode, palette=BOARD_PALETTES[self.board_palette_index],
             check_color=self.palette.error,
             cursor=None if self.inserting else self.cursor, selected=self.selected,
+            flipped=self.game.player_side == "black",
         ))
 
     def action_board_palette(self):
@@ -333,14 +339,19 @@ class ChessApp(App, inherit_bindings=False):
         return True
 
     def action_cursor(self, dx, dy):
+        if self.game.player_side == "black":
+            dx, dy = -dx, -dy
         file = min(7, max(0, chess.square_file(self.cursor) + dx))
         rank = min(7, max(0, chess.square_rank(self.cursor) + dy))
         self.cursor = chess.square(file, rank)
         self.redraw_board()
 
     def action_next_piece(self):
-        pieces = list(chess.scan_forward(self.game.board.occupied_co[chess.WHITE]))
-        self.cursor = next((square for square in pieces if square > self.cursor), pieces[0])
+        white = self.game.player_side == "white"
+        pieces = self.game.board.occupied_co[white]
+        scan = chess.scan_forward if white else chess.scan_reversed
+        ahead = (square for square in scan(pieces) if (square > self.cursor if white else square < self.cursor))
+        self.cursor = next(ahead, next(scan(pieces)))
         self.redraw_board()
 
     def action_normal(self):
@@ -351,7 +362,7 @@ class ChessApp(App, inherit_bindings=False):
         self.redraw()
 
     def action_insert(self):
-        if self.game.turn != "white" or self.game.board.outcome():
+        if self.game.turn != self.game.player_side or self.game.board.outcome():
             return
         self.inserting = True
         self.selected = None
@@ -364,11 +375,11 @@ class ChessApp(App, inherit_bindings=False):
 
     def action_select_square(self):
         board = self.game.board
-        if self.game.turn != "white" or board.outcome():
+        if self.game.turn != self.game.player_side or board.outcome():
             return
         if self.cursor == self.selected:
             self.action_normal()
-        elif board.color_at(self.cursor) == chess.WHITE:
+        elif board.color_at(self.cursor) == board.turn:
             self.selected = self.cursor
             self.notice("")
             self.redraw_board()
@@ -405,7 +416,7 @@ class ChessApp(App, inherit_bindings=False):
             self.notice("")
             self.redraw()
         game = self.game
-        if (game.opponent == "engine" and game.turn == "black" and not game.board.outcome()
+        if (game.engine_turn and not game.board.outcome()
                 and not self.engine_busy and self.failed_revision != game.revision):
             self.engine_busy = True
             self.notice("Stockfish is thinking…")
@@ -414,7 +425,7 @@ class ChessApp(App, inherit_bindings=False):
     async def engine_reply(self, game):
         try:
             move = await suggest(game)
-            self.store.move(game.id, "black", game.revision, move.uci(), engine=True)
+            self.store.move(game.id, game.turn, game.revision, move.uci(), engine=True)
         except (GameError, sqlite3.Error) as error:
             if getattr(error, "code", None) != "stale_revision":
                 self.failed_revision = game.revision
@@ -429,7 +440,7 @@ class ChessApp(App, inherit_bindings=False):
 
     def submit_move(self, notation):
         try:
-            self.store.move(self.game.id, "white", self.game.revision, notation)
+            self.store.move(self.game.id, self.game.player_side, self.game.revision, notation)
         except (GameError, sqlite3.Error) as error:
             self.refresh_game()
             if self.inserting:

@@ -25,6 +25,7 @@ class Game:
     revision: int
     board: chess.Board
     moves: list[str]
+    player_side: str = "white"
 
     @property
     def id(self):
@@ -34,11 +35,15 @@ class Game:
     def turn(self):
         return "white" if self.board.turn else "black"
 
+    @property
+    def engine_turn(self):
+        return self.opponent == "engine" and self.turn != self.player_side
+
     def summary(self):
         outcome = self.board.outcome()
         return {
             "game": self.id, "opponent": self.opponent, "difficulty": self.difficulty,
-            "revision": self.revision, "turn": self.turn,
+            "revision": self.revision, "turn": self.turn, "player_side": self.player_side,
             "result": outcome.result() if outcome else None,
             "last_move": self.moves[-1] if self.moves else None,
         }
@@ -47,7 +52,7 @@ class Game:
         outcome = self.board.outcome()
         return {
             "game": self.id, "opponent": self.opponent, "difficulty": self.difficulty,
-            "revision": self.revision, "fen": self.board.fen(), "turn": self.turn,
+            "revision": self.revision, "fen": self.board.fen(), "turn": self.turn, "player_side": self.player_side,
             "moves": self.moves, "check": self.board.is_check(),
             "result": outcome.result() if outcome else None,
             "termination": outcome.termination.name.lower() if outcome else None,
@@ -66,8 +71,17 @@ class Store:
         with self.connect() as db:
             db.execute("""CREATE TABLE IF NOT EXISTS games (
                 id TEXT PRIMARY KEY, opponent TEXT NOT NULL, difficulty TEXT NOT NULL,
-                revision INTEGER NOT NULL, history TEXT NOT NULL
+                revision INTEGER NOT NULL, history TEXT NOT NULL,
+                player_side TEXT NOT NULL DEFAULT 'white'
             )""")
+            if not self.has_player_side(db):
+                db.execute("BEGIN IMMEDIATE")
+                if not self.has_player_side(db):
+                    db.execute("ALTER TABLE games ADD COLUMN player_side TEXT NOT NULL DEFAULT 'white'")
+
+    @staticmethod
+    def has_player_side(db):
+        return any(column[1] == "player_side" for column in db.execute("PRAGMA table_info(games)"))
 
     @contextmanager
     def connect(self):
@@ -78,17 +92,17 @@ class Store:
         finally:
             db.close()
 
-    def new(self, opponent, difficulty=None):
+    def new(self, opponent, difficulty=None, *, player_side="white"):
         difficulty = difficulty or ("beginner" if opponent == "engine" else "free")
         self.validate_difficulty(opponent, difficulty)
         with self.connect() as db:
             while True:
                 game_id = uuid4().hex[:12]
-                inserted = db.execute("""INSERT OR IGNORE INTO games
-                    SELECT ?, ?, ?, 0, '[]' WHERE NOT EXISTS (SELECT 1 FROM games WHERE id = ?)""",
-                    (game_id, opponent, difficulty, f"g_{game_id}"))
+                inserted = db.execute("""INSERT OR IGNORE INTO games (id, opponent, difficulty, revision, history, player_side)
+                    SELECT ?, ?, ?, 0, '[]', ? WHERE NOT EXISTS (SELECT 1 FROM games WHERE id = ?)""",
+                    (game_id, opponent, difficulty, player_side, f"g_{game_id}"))
                 if inserted.rowcount:
-                    return Game(game_id, opponent, difficulty, 0, chess.Board(), [])
+                    return Game(game_id, opponent, difficulty, 0, chess.Board(), [], player_side)
 
     @staticmethod
     def validate_difficulty(opponent, difficulty):
@@ -107,13 +121,13 @@ class Store:
 
     @staticmethod
     def from_row(row):
-        game_id, opponent, difficulty, revision, history = row
+        game_id, opponent, difficulty, revision, history, player_side = row
         board, moves = chess.Board(), []
         for uci in json.loads(history):
             move = chess.Move.from_uci(uci)
             moves.append(board.san(move))
             board.push(move)
-        return Game(game_id, opponent, difficulty, revision, board, moves)
+        return Game(game_id, opponent, difficulty, revision, board, moves, player_side)
 
     def get(self, game_id, after=None):
         with self.connect() as db:
@@ -150,8 +164,9 @@ class Store:
                 raise GameError("game_over", "This game has ended.")
             if side != game.turn:
                 raise GameError("wrong_turn", f"It is {game.turn}'s turn.")
-            if engine != (side == "black" and game.opponent == "engine"):
-                raise GameError("engine_turn", "Only the computer may play black in this game.")
+            if engine != game.engine_turn:
+                message = f"Only the computer may play {side} in this game." if game.engine_turn else "Not the computer's turn."
+                raise GameError("engine_turn", message)
             try:
                 move = board.parse_san(notation.strip())
                 if not move:

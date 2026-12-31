@@ -26,6 +26,7 @@ class TerminalChess(unittest.IsolatedAsyncioTestCase):
 import sys
 
 skill = None
+white = False
 for line in sys.stdin:
     command = line.strip()
     if command == 'uci':
@@ -34,8 +35,10 @@ for line in sys.stdin:
         print('readyok', flush=True)
     elif command.startswith('setoption name Skill Level value '):
         skill = command.split()[-1]
+    elif command.startswith('position startpos'):
+        white = len(command.partition(' moves ')[2].split()) % 2 == 0
     elif command.startswith('go '):
-        print('bestmove ' + {'0': 'e7e5', '8': 'c7c5', '20': 'e7e6'}[skill], flush=True)
+        print('bestmove ' + ('d2d4' if white else {'0': 'e7e5', '8': 'c7c5', '20': 'e7e6'}[skill]), flush=True)
     elif command == 'quit':
         break
 ''')
@@ -87,6 +90,18 @@ for line in sys.stdin:
         async with ChessApp(self.store, saved).run_test():
             await self.wait_for_revision(game, 2)
             self.assertEqual(self.store.get(game.id).moves, ["e4", "e5"])
+
+    async def test_engine_opens_for_white_and_black_can_play_on_flipped_board(self):
+        game = self.store.new("engine", player_side="black")
+        app = ChessApp(self.store, self.store.get(game.id), unicode=True)
+        async with app.run_test() as pilot:
+            await self.wait_for_revision(game, 1)
+            self.assertEqual(app.game.moves, ["d4"])
+            rendered = app.query_one("#board", Static).render().plain.splitlines()
+            self.assertTrue(rendered[0].startswith("1  ♖"))
+            self.assertEqual(rendered[-1].strip(), "h  g  f  e  d  c  b  a")
+            await pilot.press("enter", "k", "k", "enter")
+            self.assertEqual(self.store.get(game.id).moves[:2], ["d4", "e5"])
 
     async def test_agent_suggestion_is_read_only_and_missing_engine_does_not_write(self):
         game = self.store.new("agent", "beginner")
