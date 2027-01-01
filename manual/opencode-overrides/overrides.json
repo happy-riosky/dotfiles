@@ -1,7 +1,7 @@
 {
-  "model": "pytrio/deepseek-flash",
+  "model": "pytrio/gpt-6.2-sol",
   "small_model": "deepseek/deepseek-flash",
   "agents": {
-    "*": "pytrio/deepseek-flash"
+    "*": "pytrio/gpt-6.2-sol"
   }
 }

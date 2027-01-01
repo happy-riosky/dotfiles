@@ -29,6 +29,18 @@
         "baseURL": "https://dis.internal.pytrio.cn/v1"
       },
       "models": {
+        "claude-haiku-5.5": {
+          "name": "claude-haiku-5.5",
+          "package": "@opencode/ai/providers/anthropic-compatible"
+        },
+        "claude-opus-5-5": {
+          "name": "claude-opus-5-5",
+          "package": "@opencode/ai/providers/anthropic-compatible"
+        },
+        "claude-opus-5.5": {
+          "name": "claude-opus-5.5",
+          "package": "@opencode/ai/providers/anthropic-compatible"
+        },
         "deepseek-flash": {
           "name": "deepseek-flash",
           "limit": {
@@ -284,8 +296,8 @@
           "name": "gpt-6.2-sol",
           "package": "@opencode/ai/providers/openai-compatible/responses",
           "limit": {
-            "context": 500000,
-            "input": 500000
+            "context": 1000000,
+            "input": 1000000
           },
           "variants": [
             {
@@ -360,8 +372,8 @@
           "name": "gpt-6.3-astra",
           "package": "@opencode/ai/providers/openai-compatible/responses",
           "limit": {
-            "context": 500000,
-            "input": 500000
+            "context": 1000000,
+            "input": 1000000
           },
           "variants": [
             {
