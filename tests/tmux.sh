@@ -795,19 +795,12 @@ EOF
   rm -rf "$tmp"
 }
 
-# prefix+C-j 会话/窗口树契约：>=3.8 把 prefix+w 的 choose-tree 界面镶进
-# new-pane 浮窗（不用 -Z，避免 zoom 回平铺；-h 隐藏浮窗自身预览，-k 退出
-# 销毁空浮窗）；<3.8 落回整窗 choose-tree -Zw。
-test_session_tree_binding() {
+test_session_picker_binding() {
   local conf="$ROOT/home/.tmux.conf"
-  grep -qE "^bind( -N '[^']*')? C-j choose-tree -Zw$" "$conf" || \
-    fail 'prefix+C-j fallback must use stock choose-tree -Zw'
-  grep -qF "bind -N 'Session select' C-j new-pane -x 90% -y 85% -X 5% -Y 8% -E" "$conf" || \
-    fail 'prefix+C-j >=3.8 must embed choose-tree in a 90%x85% floating pane'
-  grep -qF 'choose-tree -w -h -k' "$conf" || \
-    fail 'prefix+C-j floating tree must hide mode pane and kill empty pane on exit'
-  ! grep -qE "bind -N 'Session select' C-j new-pane.*choose-tree -[^ ]*Z" "$conf" || \
-    fail 'prefix+C-j floating tree must not use choose-tree -Z (unfloats pane)'
+  grep -A 1 -F "bind -N 'Session select' C-j display-popup" "$conf" | \
+    grep -qF 'fzf --reverse' || fail 'prefix+C-j must open the fzf session popup'
+  [ "$(grep -cE "bind( -N '[^']*')? C-j " "$conf")" = 1 ] || \
+    fail 'prefix+C-j popup must not be overridden'
   grep -qF 'set -as terminal-overrides ",xterm-kitty:U8=0:acsc=+q"' "$conf" || \
     fail 'xterm-kitty must render choose-tree ACS arrow as horizontal line (joined branches)'
 }
@@ -1083,6 +1076,6 @@ test_merge_window
 test_relative_shift_bindings
 test_layout_picker_binding
 test_layout_picker_flow
-test_session_tree_binding
+test_session_picker_binding
 test_no_comma_style_inside_conditional
 printf 'tmux integration tests passed\n'
