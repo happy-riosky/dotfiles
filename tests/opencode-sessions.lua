@@ -9,8 +9,16 @@ local terminals, warnings = {}, {}
 local lazygit_cwd
 vim.api.nvim_create_user_command('LazyGit', function() lazygit_cwd = vim.w.lazygit_cwd end, {})
 local deletions = {}
+local renames = {}
 local fail_terminal = false
 local fail_delete = false
+local fail_rename = false
+local rename_prompt, rename_input
+
+vim.ui.input = function(opts, callback)
+  rename_prompt = opts
+  callback(rename_input)
+end
 
 vim.notify = function(msg, level)
   if level >= vim.log.levels.WARN then warnings[#warnings + 1] = msg end
@@ -34,6 +42,17 @@ vim.system = function(args)
     sessions = vim.tbl_filter(function(session) return session.id ~= id end, sessions)
     return result '204'
   end
+  if vim.fn.index(args, 'PATCH') >= 0 then
+    local id = assert(args[#args]:match '/api/session/(ses_%w+)$')
+    assert(vim.fn.index(args, 'Content-Type: application/json') >= 0)
+    local body = vim.json.decode(args[vim.fn.index(args, '--data-binary') + 2])
+    renames[#renames + 1] = { id = id, title = assert(body.title) }
+    if fail_rename then return result '404' end
+    for _, session in ipairs(sessions) do
+      if session.id == id then session.title = body.title end
+    end
+    return result '204'
+  end
   if args[#args] == 'http://localhost/api/session' then
     assert(vim.fn.index(args, '-G') >= 0, 'opening the start screen must not create a session')
     return result(vim.json.encode { data = sessions })
@@ -48,6 +67,17 @@ local sidebar = vim.api.nvim_get_current_win()
 local buf = vim.api.nvim_win_get_buf(sidebar)
 local main = vim.api.nvim_tabpage_list_wins(0)[2]
 local initial_terminal = vim.api.nvim_win_get_buf(main)
+
+for _, target in ipairs { buf, initial_terminal } do
+  local has_refresh
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(target, 'n')) do
+    if mapping.desc == 'Refresh sessions' then
+      assert(mapping.lhs == 'R' or mapping.lhs:upper() == '<S-R>', 'refresh must only use R')
+      has_refresh = has_refresh or mapping.lhs == 'R'
+    end
+  end
+  assert(has_refresh, 'R must refresh sessions')
+end
 
 local function press(key)
   vim.api.nvim_set_current_win(sidebar)
@@ -80,7 +110,7 @@ select_line 'Other session'
 press 'n'
 assert(vim.deep_equal(terminals[2], { args = { 'opencode' }, cwd = other_dir }))
 assert(vim.api.nvim_get_current_win() ~= sidebar, 'start screen should receive focus')
-press 'r'
+press 'R'
 assert(#terminals == 2, 'refresh must not replace the start screen')
 
 select_line 'Missing directory'
@@ -151,6 +181,32 @@ press 'd'
 press 'd'
 select_line 'Other session'
 assert(#deletions == 2 and deletions[2] == 'ses_other' and warnings[#warnings]:find('500', 1, true))
+
+select_line 'tests  (1)'
+press 'r'
+assert(not rename_prompt and #renames == 0, 'directory headers must not open the rename prompt')
+select_line 'Other session'
+press 'r'
+assert(rename_prompt and rename_prompt.default == 'Other session', 'rename must prefill the original title')
+assert(#renames == 0, 'canceling rename must not send a request')
+rename_input = '   '
+press 'r'
+assert(#renames == 0, 'a blank title must not be saved')
+rename_input = 'Other session'
+press 'r'
+assert(#renames == 0, 'an unchanged title must not be saved')
+rename_input = 'Other session "已重命名"'
+fail_rename = true
+press 'r'
+select_line 'Other session'
+assert(#renames == 1 and warnings[#warnings]:find('404', 1, true), 'failed rename must report the HTTP error')
+fail_rename = false
+local terminal_before_rename = vim.api.nvim_win_get_buf(main)
+press 'r'
+assert(#renames == 2 and vim.deep_equal(renames[2], { id = 'ses_other', title = rename_input }))
+assert(vim.api.nvim_get_current_line():find(rename_input, 1, true), 'rename must update the selected row immediately')
+assert(vim.api.nvim_win_get_buf(main) == terminal_before_rename and #terminals == 5, 'rename must not switch terminals')
+
 local restart_map
 for _, map in ipairs(vim.api.nvim_buf_get_keymap(other_terminal, 't')) do
   if map.desc == 'Restart workspace' then restart_map = map end

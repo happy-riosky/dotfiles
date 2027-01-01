@@ -112,18 +112,21 @@ local function ensure_service(force)
   return state.service
 end
 
-local function request(path, query, timeout, method)
+local function request(path, query, timeout, method, body)
   local curl = vim.fn.exepath 'curl'
   if curl == '' then return nil, 'curl executable not found' end
 
   local last_err
-  for attempt = 1, method == 'DELETE' and 1 or 2 do
+  for attempt = 1, method and 1 or 2 do
     local service, err = ensure_service(attempt == 2)
     if not service then return nil, err end
 
     local args = { curl, '-sS', '--max-time', tostring(timeout or 5), '-H', 'Authorization: ' .. service.auth }
-    if method == 'DELETE' then
+    if method then
       vim.list_extend(args, { '-X', method, '-o', '/dev/null', '-w', '%{http_code}' })
+    end
+    if body then
+      vim.list_extend(args, { '-H', 'Content-Type: application/json', '--data-binary', vim.json.encode(body) })
     end
     if query and next(query) then
       table.insert(args, '-G')
@@ -135,7 +138,7 @@ local function request(path, query, timeout, method)
 
     local res = vim.system(args, { text = true }):wait()
     if res.code == 0 then
-      if method == 'DELETE' then
+      if method then
         if res.stdout == '204' then return true end
         return nil, 'HTTP ' .. vim.trim(res.stdout or '')
       end
@@ -639,7 +642,7 @@ local function render()
       local status = session_status(session)
       local current = session.id == state.current_id
       local pinned = state.pinned[session.id] == true
-      local marker = current and '▸ ' or '  '
+      local marker = current and '* ' or '  '
       local pin_marker = pinned and '⚑ ' or '  '
       local title = tostring(session.title or ''):gsub('%s+', ' ')
       if title == '' then title = '(untitled)' end
@@ -670,7 +673,7 @@ local function render()
           marks[#marks + 1] = {
             row = row,
             col = 0,
-            end_col = #'▸',
+            end_col = #marker - 1,
             group = 'OcSessionsCurrentMarker',
             priority = 250,
           }
@@ -1161,6 +1164,7 @@ local help_lines = {
   '   Enter              Toggle group / switch session',
   '   i                  Focus selected session input',
   '   n                  Open start screen in selected directory',
+  '   r                  Rename selected session',
   '   dd                 Delete selected session (Esc cancels)',
   '   za / zo / zc       Toggle / open / close group fold',
   '   zM / zR            Fold / unfold all groups',
@@ -1178,7 +1182,7 @@ local help_lines = {
   '   f                  Filter by current directory',
   '   Esc                Cancel search / delete / clear filter',
   '   s / S              Cycle sort field / reverse direction',
-  '   r / <leader>r      Refresh now',
+  '   R                  Refresh now',
   '   <leader>R          Restart workspace',
   '   <leader>gg         Open lazygit in selected directory',
   '   y / Y              Copy session id / directory',
@@ -1290,7 +1294,9 @@ local function start_terminal(dir, session_id)
     once = true,
     callback = function() terminal.exited = true end,
   })
-  vim.keymap.set('n', '<leader>r', function() manual_refresh() end, { buffer = buf, silent = true, desc = 'Refresh sessions' })
+  for _, lhs in ipairs { 'R', '<S-R>' } do
+    vim.keymap.set('n', lhs, function() manual_refresh() end, { buffer = buf, silent = true, desc = 'Refresh sessions' })
+  end
   -- 终端输入模式也会拦截 <leader>R，否则按键会被 OpenCode TUI 当成文本输入。
   -- 部分终端（如 kitty）会把 Shift+r 报成独立的 <S-R>，两种写法都要映射。
   for _, lhs in ipairs { '<leader>R', '<leader><S-R>' } do
@@ -1510,6 +1516,29 @@ local function refresh_sessions(auto_activate)
   end
 end
 
+local function rename_selected_session()
+  local row = current_row()
+  if not row or row.kind ~= 'session' then return end
+
+  if state.pending_delete then
+    state.pending_delete = nil
+    render()
+  end
+  local id, original = row.session.id, row.session.title or ''
+  local buf = state.sidebar_buf
+  vim.ui.input({ prompt = 'Rename session: ', default = original }, function(title)
+    if not title or title == original or vim.trim(title) == '' then return end
+    if not workspace_valid() or state.sidebar_buf ~= buf then return end
+
+    local ok, err = request('/api/session/' .. vim.uri_encode(id), nil, 8, 'PATCH', { title = title })
+    if not ok then
+      notify('Cannot rename session: ' .. err, vim.log.levels.ERROR)
+      return
+    end
+    refresh_sessions(false)
+  end)
+end
+
 manual_refresh = function()
   refresh_sessions(true)
   refresh_status(true)
@@ -1597,8 +1626,9 @@ local function setup_sidebar_keymaps(buf)
       render()
     end
   end, 'Cancel search / delete / clear filter')
-  map('r', function() manual_refresh() end, 'Refresh sessions')
-  map('<leader>r', function() manual_refresh() end, 'Refresh sessions')
+  map('r', rename_selected_session, 'Rename selected session')
+  map('R', manual_refresh, 'Refresh sessions')
+  map('<S-R>', manual_refresh, 'Refresh sessions')
   map('<leader>R', function() restart_workspace() end, 'Restart workspace')
   map('<leader><S-R>', function() restart_workspace() end, 'Restart workspace')
   map('t', function() toggle_grouping() end, 'Toggle group by directory')
