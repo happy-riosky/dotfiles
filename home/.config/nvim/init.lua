@@ -120,6 +120,7 @@ do
   vim.keymap.set('n', '<leader>qa', '<cmd>qa<CR>', { desc = '[Q]uit [A]ll', silent = true })
   vim.keymap.set('n', '<leader>Q', '<cmd>qa!<CR>', { desc = 'Force quit all', silent = true })
   vim.keymap.set('n', '<leader>R', '<cmd>restart<CR>', { desc = '[R]estart Neovim (keep session)', silent = true })
+  vim.keymap.set('n', '<leader>tl', '<cmd>setlocal wrap!<CR>', { desc = '[T]oggle [L]ine wrap' })
 
   -- Exit terminal mode in the builtin terminal with a shortcut that is a bit easier
   -- for people to discover. Otherwise, you normally need to press <C-\><C-n>, which
